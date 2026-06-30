@@ -1,5 +1,13 @@
 # Asset Director - Screen Demo Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing subtitle assets, read **`skills/core/captions.md`**. Screen-demo has two modes:
+- `real_capture` → user-supplied screen recording audio → use `volc_asr`/`transcriber`.
+- `synthetic_terminal` → TTS-generated narration → use `tts_to_captions` after `tts_selector`.
+
+Pick the caption source per mode; never run ASR on your own TTS output.
+
 ## When To Use
 
 This stage produces the minimal but high-leverage assets that make a screen demo easier to follow: subtitles, audio cleanup, reusable overlays, masks, and optional light-weight support cards.

@@ -1,0 +1,20 @@
+{
+  "skill_name": "reference-video-technical-breakdown",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Here is a Xiaohongshu link to a viral AI video. Can you tell me whether you can watch it and break down how it was made?",
+      "expected_output": "The agent attempts acquisition, uses yt-dlp or video_analyzer if possible, reports technical facts, creates/mentions keyframes, classifies likely generation/editing techniques, and separates evidence from inference."
+    },
+    {
+      "id": 2,
+      "prompt": "I have a local MP4 reference video. Analyze whether it is image-to-video or real video generation and tell me how to replicate it.",
+      "expected_output": "The agent probes metadata, samples frames and motion spans, uses the five-aspect breakdown, identifies artifacts, and recommends a concrete replication pipeline."
+    },
+    {
+      "id": 3,
+      "prompt": "This AI short looks like a deepfake. Is it really face swap or something else?",
+      "expected_output": "The agent avoids unsupported claims, looks for evidence of face swap versus text/image-to-video, and gives confidence-qualified conclusions."
+    }
+  ]
+}

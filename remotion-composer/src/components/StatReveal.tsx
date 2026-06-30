@@ -5,6 +5,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { cjkFontFamily } from "../cjk-font";
 
 interface StatRevealProps {
   stat: string;
@@ -12,7 +13,8 @@ interface StatRevealProps {
   accentColor?: string;
   /** Label color. Defaults to near-white; pass the theme's textColor on light themes. */
   textColor?: string;
-  position?: "center" | "bottom-right" | "right";
+  position?: "center" | "bottom-right" | "right" | "top-right" | "bottom-left" | "top-left";
+  fontFamily?: string;
 }
 
 export const StatReveal: React.FC<StatRevealProps> = ({
@@ -21,6 +23,7 @@ export const StatReveal: React.FC<StatRevealProps> = ({
   accentColor = "#A78BFA",
   textColor = "#F8FAFC",
   position = "bottom-right",
+  fontFamily = `"${cjkFontFamily}", "Space Grotesk", Inter, system-ui, sans-serif`,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -49,12 +52,26 @@ export const StatReveal: React.FC<StatRevealProps> = ({
 
   const opacity = Math.min(spring({ frame, fps, config: { damping: 20 } }), fadeOut);
 
-  const positionStyles: React.CSSProperties =
-    position === "center"
-      ? { justifyContent: "center", alignItems: "center" }
-      : position === "right"
-      ? { justifyContent: "center", alignItems: "flex-end", paddingRight: 80 }
-      : { justifyContent: "flex-end", alignItems: "flex-end", padding: 80 };
+  const positionStyles: React.CSSProperties = (() => {
+    switch (position) {
+      case "center":
+        return { justifyContent: "center", alignItems: "center" };
+      case "right":
+        return { justifyContent: "center", alignItems: "flex-end", paddingRight: 80 };
+      case "top-right":
+        return { justifyContent: "flex-start", alignItems: "flex-end", padding: 80, paddingTop: 120 };
+      case "bottom-left":
+        return { justifyContent: "flex-end", alignItems: "flex-start", padding: 80 };
+      case "top-left":
+        return { justifyContent: "flex-start", alignItems: "flex-start", padding: 80, paddingTop: 120 };
+      case "bottom-right":
+      default:
+        return { justifyContent: "flex-end", alignItems: "flex-end", padding: 80 };
+    }
+  })();
+
+  const textAlign: React.CSSProperties["textAlign"] =
+    position === "center" ? "center" : position === "bottom-left" || position === "top-left" ? "left" : "right";
 
   return (
     <AbsoluteFill style={positionStyles}>
@@ -62,7 +79,7 @@ export const StatReveal: React.FC<StatRevealProps> = ({
         style={{
           opacity,
           transform: `scale(${scale})`,
-          textAlign: position === "center" ? "center" : "right",
+          textAlign,
         }}
       >
         <div
@@ -70,7 +87,7 @@ export const StatReveal: React.FC<StatRevealProps> = ({
             fontSize: 96,
             fontWeight: 800,
             color: accentColor,
-            fontFamily: "Space Grotesk, Inter, system-ui, sans-serif",
+            fontFamily,
             lineHeight: 1,
             textShadow: `0 0 ${interpolate(glow, [0, 1], [0, 30])}px ${accentColor}66, 0 4px 12px rgba(0,0,0,0.5)`,
           }}
@@ -83,7 +100,7 @@ export const StatReveal: React.FC<StatRevealProps> = ({
               fontSize: 22,
               fontWeight: 500,
               color: textColor,
-              fontFamily: "Space Grotesk, Inter, system-ui, sans-serif",
+              fontFamily,
               marginTop: 8,
               opacity: spring({
                 frame: frame - 10,

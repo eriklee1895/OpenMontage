@@ -1,5 +1,9 @@
 # Asset Director - Localization Dub Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing subtitle/dub assets, read **`skills/core/captions.md`**. Localized dub audio is self-generated via `tts_selector`, so the target-language captions MUST come from `tts_to_captions` (ground-truth from translated script + TTS manifest). Source-language transcription via `volc_asr`/`transcriber` is still used for the translation step itself, but NOT for burn-in subtitles on the dubbed output.
+
 ## When To Use
 
 This stage produces the localized asset kit: translated subtitle files, dubbed audio, optional lip-sync renders, and any language-specific replacements needed for the final outputs.

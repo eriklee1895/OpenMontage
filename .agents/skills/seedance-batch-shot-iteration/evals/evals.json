@@ -1,0 +1,20 @@
+{
+  "skill_name": "seedance-batch-shot-iteration",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Cost is not an issue. Use Seedance to make a premium 60-second short from this concept.",
+      "expected_output": "The agent proposes a batch of atomic 10-15 second shots, uses standard 1080p settings, preserves manifests/task IDs, and plans review sheets and a rough cut before generating more."
+    },
+    {
+      "id": 2,
+      "prompt": "I generated five Seedance shots, two failed, and the others look okay. What should I do next?",
+      "expected_output": "The agent diagnoses failures by category, keeps successful clips, recommends targeted rewrites, generates review sheets/rough cut if possible, and avoids retrying unchanged prompts."
+    },
+    {
+      "id": 3,
+      "prompt": "Turn these four Seedance clips into a quick proof-of-concept rough cut and tell me whether the idea works.",
+      "expected_output": "The agent probes clips, writes a concat list, creates a rough cut, samples review frames, and reports best shots, weak shots, and next iteration steps."
+    }
+  ]
+}

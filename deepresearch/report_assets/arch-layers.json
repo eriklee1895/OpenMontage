@@ -1,0 +1,19 @@
+{
+  "prompt": "An abstract architectural visualization of a three-layer Agent knowledge system on a dark charcoal background. Three translucent glass platforms stacked in perspective, labeled L1, L2, L3, glowing with blue, violet, and indigo gradients. Between layers, thin neon data filaments pulse upward like synapses. Tiny abstract agent nodes orbit each layer, reading and dispatching instructions. Floating code snippets and YAML fragments drift like holograms. Accent lighting in electric blue, soft violet, and amber-orange. Isometric yet cinematic, shallow depth of field, cinematic lighting, 8K, suitable for a technical report diagram header.",
+  "model": "doubao-seedream-5-0-260128",
+  "size": "2560x1440",
+  "output_format": "png",
+  "watermark": false,
+  "web_search": false,
+  "optimize_prompt": null,
+  "reference_images": [],
+  "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "image_path": "/Users/eriklee/code/aigc/OpenMontage/report_assets/arch-layers.png",
+  "created_at": "2026-06-27T18:26:19",
+  "dry_run": false,
+  "usage": {
+    "generated_images": 1,
+    "output_tokens": 14400,
+    "total_tokens": 14400
+  }
+}

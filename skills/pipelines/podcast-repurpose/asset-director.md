@@ -1,5 +1,9 @@
 # Asset Director - Podcast Repurpose Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing subtitle assets, read **`skills/core/captions.md`**. Podcast repurpose ingests external user-supplied audio, so captions MUST come from `volc_asr` (Chinese) / `transcriber` (WhisperX, multilingual) — there is no TTS ground truth.
+
 ## When To Use
 
 This stage builds the reusable kit for podcast-derived video assets: subtitles, speaker cards, quote cards, optional topic art, and optional music support.

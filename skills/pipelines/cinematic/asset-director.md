@@ -1,5 +1,9 @@
 # Asset Director - Cinematic Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing any subtitle assets, read **`skills/core/captions.md`**. Cinematic is music/visual-led by default and may have no narration at all. When narration IS added via `tts_selector`, route captions through `tts_to_captions`; when source-footage dialogue is used, route through `volc_asr`/`transcriber`. When there's no speech, skip captions entirely.
+
 ## When To Use
 
 This stage prepares the usable media for the final cinematic edit: source selects, title-card assets, optional support inserts, music, ambience, and subtitle assets when needed.

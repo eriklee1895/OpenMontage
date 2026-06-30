@@ -1,5 +1,9 @@
 # Asset Director - Animation Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing caption/subtitle assets, read **`skills/core/captions.md`**. Animation pipelines are self-narrated via `tts_selector`, so captions MUST come from `tts_to_captions` (ground-truth from script + TTS manifest) — never run ASR on your own TTS output.
+
 ## When To Use
 
 This stage prepares the actual animated ingredients: narration, diagrams, math renders, motion backgrounds, code visuals, and reusable type or layout systems.

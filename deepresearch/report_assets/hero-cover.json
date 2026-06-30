@@ -1,0 +1,19 @@
+{
+  "prompt": "A cinematic wide-aspect hero illustration for an AI video production system called OpenMontage. Deep obsidian and navy background with subtle film-grain texture. In the center, abstract humanoid agent silhouettes made of glowing blue-purple wireframes orchestrate floating film reels, video timelines, and neural-network nodes. Film strips unfurl into luminous data streams that weave through layered interface panels. Accent colors: electric blue (#38bdf8), violet (#818cf8), and vivid orange (#f97316). Volumetric fog, soft lens flare, octane-render quality, 8K, clean negative space on the left for headline text. Mood: futuristic, intelligent, professional, dark tech aesthetic.",
+  "model": "doubao-seedream-5-0-260128",
+  "size": "2560x1440",
+  "output_format": "png",
+  "watermark": false,
+  "web_search": false,
+  "optimize_prompt": null,
+  "reference_images": [],
+  "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "image_path": "/Users/eriklee/code/aigc/OpenMontage/report_assets/hero-cover.png",
+  "created_at": "2026-06-27T18:25:06",
+  "dry_run": false,
+  "usage": {
+    "generated_images": 1,
+    "output_tokens": 14400,
+    "total_tokens": 14400
+  }
+}

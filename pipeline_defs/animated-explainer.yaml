@@ -168,6 +168,7 @@ stages:
       - asset_manifest
     required_tools:
       - tts_selector
+      - tts_to_captions
       - image_selector
     optional_tools:
       - video_selector
@@ -175,14 +176,17 @@ stages:
       - diagram_gen
       - code_snippet
       - music_gen
+      - subtitle_gen
     tools_available:
       - tts_selector
+      - tts_to_captions
       - image_selector
       - video_selector
       - diagram_gen
       - code_snippet
       - music_gen
       - math_animate
+      - subtitle_gen
     checkpoint_required: true
     human_approval_default: true
     review_focus:

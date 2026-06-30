@@ -1982,6 +1982,26 @@ class VideoCompose(BaseTool):
             if theme_config:
                 props["themeConfig"] = theme_config
 
+        # Thread captions into Remotion props:
+        # 1. edit_decisions.subtitles.captions (preferred inline CaptionCue[] from
+        #    TtsToCaptions or VolcAsr) → subtitleCaptions (Chinese pill path,
+        #    <ChineseSubtitle> component).
+        # 2. edit_decisions.subtitles.words (English word-by-word) → captions
+        #    (CaptionOverlay word-highlight path).
+        # If the caller already placed subtitleCaptions directly on the props,
+        # leave it (ad-hoc / manual-render path used by e.g. Tang MVP).
+        ed_subs = composition_data.get("subtitles", {}) if isinstance(composition_data, dict) else {}
+        inline_captions = ed_subs.get("captions")
+        if inline_captions and "subtitleCaptions" not in props:
+            props["subtitleCaptions"] = inline_captions
+        inline_words = ed_subs.get("words")
+        if inline_words and "captions" not in props:
+            props["captions"] = inline_words
+
+        # Write props to temp file for Remotion CLI
+        props_path = output_path.parent / ".remotion_props.json"
+        with open(props_path, "w", encoding="utf-8") as f:
+            json.dump(props, f)
         # remotion-composer lives at project root
         composer_dir = Path(__file__).resolve().parent.parent.parent / "remotion-composer"
         if not composer_dir.exists():

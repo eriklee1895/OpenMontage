@@ -1,0 +1,20 @@
+{
+  "skill_name": "hot-topic-to-visual-gag",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Make a funny AI-video idea from current World Cup hot topics. It should feel timely without becoming an explainer.",
+      "expected_output": "The agent researches or identifies current hot topics, turns them into physical visual mechanisms, and proposes three-beat gags that can be generated as video shots."
+    },
+    {
+      "id": 2,
+      "prompt": "This product launch has too many new features. Turn that into a visual gag for a 12-second AI video.",
+      "expected_output": "The agent creates a visual mechanism for feature overload and provides setup/escalation/payoff plus prompt-ready shot wording."
+    },
+    {
+      "id": 3,
+      "prompt": "I want a funny topical video about a celebrity trend, but not mean-spirited.",
+      "expected_output": "The agent keeps the joke on the situation, avoids harmful claims, and designs a non-deceptive visual gag."
+    }
+  ]
+}

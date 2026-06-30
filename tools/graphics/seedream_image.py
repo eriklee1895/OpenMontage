@@ -3,6 +3,7 @@ deep-thinking prompt understanding, native text in 14 languages, and precise con
 """
 from __future__ import annotations
 
+import base64
 import os
 import time
 from pathlib import Path
@@ -20,6 +21,9 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+
+DEFAULT_MODEL = "doubao-seedream-5-0-260128"
+DEFAULT_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
 class SeedreamImage(BaseTool):
     name = "seedream_image"
     version = "0.1.0"
@@ -31,12 +35,12 @@ class SeedreamImage(BaseTool):
     determinism = Determinism.STOCHASTIC
     runtime = ToolRuntime.API
 
-    dependencies = ["env:FAL_KEY"]
+    dependencies = ["env:FAL_KEY", "env:ARK_API_KEY"]
     install_instructions = (
         "Set FAL_KEY to your fal.ai API key.\n"
         "  Get one at https://fal.ai/dashboard/keys"
     )
-    agent_skills = ["visual-style"]
+    agent_skills = ["visual-style", "seedream", "flux-best-practices"]
 
     capabilities = [
         "generate_image",
@@ -107,15 +111,26 @@ class SeedreamImage(BaseTool):
     side_effects = ["writes image file to output_path", "calls fal.ai queue API"]
     user_visible_verification = ["Inspect generated image for brand accuracy and text readability"]
 
-    def _get_api_key(self) -> str | None:
+    def _get_fal_api_key(self) -> str | None:
         return os.environ.get("FAL_KEY") or os.environ.get("FAL_AI_API_KEY")
 
+    def _get_ark_api_key(self) -> str | None:
+        return os.environ.get("ARK_API_KEY")
+
+    def _should_use_ark(self, inputs: dict[str, Any]) -> bool:
+        provider = str(inputs.get("provider", "")).lower()
+        ark_fields = {"size", "reference_image", "sequential", "max_images", "web_search", "watermark", "output_dir"}
+        return (
+            provider in {"ark", "volcengine", "seedream_ark"}
+            or bool(ark_fields.intersection(inputs))
+        )
+
     def get_status(self) -> ToolStatus:
-        if self._get_api_key():
+        if self._get_fal_api_key() or self._get_ark_api_key():
             return ToolStatus.AVAILABLE
         return ToolStatus.UNAVAILABLE
 
-    def estimate_cost(self, inputs: dict[str, Any]) -> float:
+    def _estimate_fal_cost(self, inputs: dict[str, Any]) -> float:
         image_size = inputs.get("image_size", "auto_2K")
         num_images = inputs.get("num_images", 1)
         size_price_map = {
@@ -130,6 +145,19 @@ class SeedreamImage(BaseTool):
         }
         unit_price = size_price_map.get(image_size, 0.135)
         return round(unit_price * num_images, 4)
+
+    def _estimate_ark_cost(self, inputs: dict[str, Any]) -> float:
+        n = max(1, int(inputs.get("max_images", 1)) if inputs.get("sequential") else 1)
+        size = str(inputs.get("size", "2K")).upper()
+        per_image = {"3K": 0.06, "4K": 0.10}.get(size, 0.04)
+        return round(per_image * n, 4)
+
+    def estimate_cost(self, inputs: dict[str, Any]) -> float:
+        return (
+            self._estimate_ark_cost(inputs)
+            if self._should_use_ark(inputs)
+            else self._estimate_fal_cost(inputs)
+        )
 
     @staticmethod
     def _output_paths(
@@ -146,13 +174,16 @@ class SeedreamImage(BaseTool):
         ]
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
+        if self._should_use_ark(inputs):
+            return self._execute_ark(inputs)
+
         import requests
 
-        api_key = self._get_api_key()
+        api_key = self._get_fal_api_key()
         if not api_key:
             return ToolResult(
                 success=False,
-                error="FAL_KEY not set. " + self.install_instructions,
+                error="FAL_KEY or ARK_API_KEY not set. " + self.install_instructions,
             )
 
         start = time.time()
@@ -272,4 +303,200 @@ class SeedreamImage(BaseTool):
             cost_usd=self.estimate_cost(inputs),
             duration_seconds=round(time.time() - start, 2),
             model="fal-ai/bytedance/seedream/v5",
+        )
+
+    def _get_base_url(self) -> str:
+        return os.environ.get(
+            "ARK_OPENAI_BASE_URL",
+            os.environ.get("ARK_BASE_URL", DEFAULT_BASE_URL),
+        )
+
+    def _encode_reference(self, ref: str) -> str:
+        """Local path -> data URL; HTTP(S) URL passes through unchanged."""
+        if ref.startswith(("http://", "https://", "data:")):
+            return ref
+        path = Path(ref).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(f"Reference image not found: {ref}")
+        ext = path.suffix.lower().lstrip(".")
+        if ext == "jpg":
+            ext = "jpeg"
+        if not ext:
+            ext = "png"
+        b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+        return f"data:image/{ext};base64,{b64}"
+
+    def _execute_ark(self, inputs: dict[str, Any]) -> ToolResult:
+        api_key = self._get_ark_api_key()
+        if not api_key:
+            return ToolResult(
+                success=False,
+                error="ARK_API_KEY not set. " + self.install_instructions,
+            )
+
+        import requests
+
+        start = time.time()
+        prompt = inputs["prompt"]
+        size = inputs.get("size", "2K")
+        sequential = bool(inputs.get("sequential", False))
+        max_images = int(inputs.get("max_images", 1))
+        if max_images < 1:
+            max_images = 1
+        if max_images > 15:
+            max_images = 15
+        web_search = bool(inputs.get("web_search", False))
+        watermark = bool(inputs.get("watermark", False))
+        output_format = str(inputs.get("output_format", "png")).lower()
+        if output_format == "jpg":
+            output_format = "jpeg"
+
+        # Build body
+        body: dict[str, Any] = {
+            "model": DEFAULT_MODEL,
+            "prompt": prompt,
+            "size": size,
+            "output_format": output_format,
+            "watermark": watermark,
+        }
+
+        if web_search:
+            body["tools"] = [{"type": "web_search"}]
+
+        if sequential and max_images > 1:
+            body["sequential_image_generation"] = "auto"
+            body["sequential_image_generation_options"] = {"max_images": max_images}
+
+        ref = inputs.get("reference_image")
+        if ref:
+            try:
+                refs: list[str] = []
+                if isinstance(ref, list):
+                    refs = [self._encode_reference(r) for r in ref if r]
+                else:
+                    refs = [self._encode_reference(ref)]
+                if len(refs) == 1:
+                    body["image"] = refs[0]
+                elif len(refs) > 1:
+                    body["image"] = refs
+            except FileNotFoundError as e:
+                return ToolResult(success=False, error=str(e))
+            except Exception as e:
+                return ToolResult(
+                    success=False, error=f"Failed to encode reference image: {e}"
+                )
+
+        url = f"{self._get_base_url().rstrip('/')}/images/generations"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+
+        try:
+            response = requests.post(url, headers=headers, json=body, timeout=180)
+        except requests.exceptions.Timeout:
+            return ToolResult(success=False, error="Seedream API request timed out.")
+        except Exception as e:
+            return ToolResult(
+                success=False, error=f"Seedream API request failed: {e}"
+            )
+
+        if response.status_code >= 400:
+            try:
+                err = response.json().get("error", {})
+                msg = err.get("message") or response.text[:500]
+                code = err.get("code") or response.status_code
+            except Exception:
+                msg = response.text[:500]
+                code = response.status_code
+            return ToolResult(
+                success=False,
+                error=f"Seedream API error ({code}): {msg}",
+            )
+
+        try:
+            data = response.json()
+        except Exception as e:
+            return ToolResult(
+                success=False, error=f"Failed to parse Seedream response: {e}"
+            )
+
+        items = data.get("data") or []
+        if not items:
+            return ToolResult(
+                success=False, error="Seedream returned no images in response."
+            )
+
+        # Resolve output paths
+        ext = "jpg" if output_format == "jpeg" else output_format
+        multi = len(items) > 1
+        output_paths: list[Path] = []
+
+        if multi:
+            out_dir_input = inputs.get("output_dir")
+            if out_dir_input:
+                out_dir = Path(out_dir_input).expanduser()
+            elif inputs.get("output_path"):
+                # Use parent of output_path as the directory.
+                op = Path(inputs["output_path"]).expanduser()
+                out_dir = op.parent if op.suffix else op
+            else:
+                out_dir = Path("seedream_output")
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for i, _ in enumerate(items, start=1):
+                output_paths.append(out_dir / f"image_{i:03d}.{ext}")
+        else:
+            single = inputs.get("output_path")
+            if single:
+                op = Path(single).expanduser()
+            else:
+                op = Path(f"seedream_output.{ext}")
+            op.parent.mkdir(parents=True, exist_ok=True)
+            output_paths.append(op)
+
+        # Download / decode each image
+        try:
+            for item, out_path in zip(items, output_paths):
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                if item.get("b64_json"):
+                    out_path.write_bytes(base64.b64decode(item["b64_json"]))
+                elif item.get("url"):
+                    img_resp = requests.get(item["url"], timeout=120)
+                    img_resp.raise_for_status()
+                    out_path.write_bytes(img_resp.content)
+                else:
+                    return ToolResult(
+                        success=False,
+                        error="Seedream response item has neither 'url' nor 'b64_json'.",
+                    )
+        except Exception as e:
+            return ToolResult(
+                success=False, error=f"Failed to save Seedream image: {e}"
+            )
+
+        artifact_paths = [str(p) for p in output_paths]
+
+        return ToolResult(
+            success=True,
+            data={
+                "provider": "seedream",
+                "model": DEFAULT_MODEL,
+                "prompt": prompt,
+                "size": size,
+                "sequential": sequential,
+                "max_images": max_images,
+                "images": artifact_paths,
+                "output": artifact_paths[0],
+                "format": ext,
+                "revised_prompts": [
+                    item.get("revised_prompt")
+                    for item in items
+                    if item.get("revised_prompt")
+                ],
+                "usage": data.get("usage"),
+            },
+            artifacts=artifact_paths,
+            cost_usd=self._estimate_ark_cost(inputs),
+            duration_seconds=round(time.time() - start, 2),
+            model=f"seedream/{DEFAULT_MODEL}",
         )

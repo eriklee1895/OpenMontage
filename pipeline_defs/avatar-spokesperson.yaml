@@ -111,6 +111,7 @@ stages:
       - talking_head
       - lip_sync
       - tts_selector
+      - tts_to_captions
       - subtitle_gen
       - image_selector
       - audio_enhance
@@ -119,6 +120,7 @@ stages:
       - talking_head
       - lip_sync
       - tts_selector
+      - tts_to_captions
       - subtitle_gen
       - image_selector
       - audio_enhance

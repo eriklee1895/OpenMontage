@@ -1,5 +1,9 @@
 # Asset Director - Hybrid Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing caption/subtitle assets, read **`skills/core/captions.md`**. Hybrid mixes self-narrated sections (use `tts_to_captions` after `tts_selector`) with source-footage dialogue (use `volc_asr`/`transcriber`). Pick per-segment based on who produced the audio; do not run ASR on TTS output.
+
 ## When To Use
 
 This stage prepares the support kit around the anchor edit: subtitles, diagrams, generated inserts, narration, music, and reusable overlay systems.

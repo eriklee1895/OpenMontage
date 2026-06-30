@@ -23,6 +23,22 @@ import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
 import { SectionTitle } from "./components/SectionTitle";
 import { StatReveal } from "./components/StatReveal";
 import { HeroTitle } from "./components/HeroTitle";
+import { CJKChapterCard } from "./components/CJKChapterCard";
+import { BigYearCard } from "./components/BigYearCard";
+import { CountUpNumber } from "./components/CountUpNumber";
+import { KineticKeyword } from "./components/KineticKeyword";
+import { PoemQuotation } from "./components/PoemQuotation";
+import { RiseFallLine } from "./components/RiseFallLine";
+import { ThreePanelSplit } from "./components/ThreePanelSplit";
+import { BrushWipe } from "./components/BrushWipe";
+import { FilmOverlay } from "./components/FilmOverlay";
+import { EndCalligraphy } from "./components/EndCalligraphy";
+import { DigitalRain } from "./components/DigitalRain";
+import { StampMontage } from "./components/StampMontage";
+import { NioBigStat } from "./components/NioBigStat";
+import { GoldParticles, SignalAccent } from "./components/NioAmbient";
+import { CJKBarChart } from "./components/CJKBarChart";
+import { ChineseSubtitle, type CaptionCue } from "./components/ChineseSubtitle";
 import { AnimeScene } from "./components/AnimeScene";
 import type { CameraMotion } from "./components/AnimeScene";
 import { TerminalScene } from "./components/TerminalScene";
@@ -85,7 +101,7 @@ function shiftColor(hex: string, amount: number): string {
   return `rgb(${clamp(r + (255 - r) * amount)}, ${clamp(g + (255 - g) * amount)}, ${clamp(b + (255 - b) * amount)})`;
 }
 
-const AnimatedBackground: React.FC<{ theme: ThemeConfig }> = ({ theme }) => {
+const AnimatedBackground: React.FC<{ theme: ThemeConfig; minimal?: boolean }> = ({ theme, minimal }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
@@ -94,6 +110,38 @@ const AnimatedBackground: React.FC<{ theme: ThemeConfig }> = ({ theme }) => {
   const accent = theme.accentColor;
   const surface = theme.surfaceColor;
   const light = isLightColor(bg);
+
+  // For dark CJK themes, render a nearly-static black with very subtle gold dust
+  if (minimal || theme.primaryColor === "#00B0FF") {
+    // NIO dark-gold-cjk theme — very subtle floating gold particles, no sweeping gradients
+    const particleCount = 40;
+    const particles = [];
+    for (let i = 0; i < particleCount; i++) {
+      const seed = (i * 9301 + 49297) % 233280;
+      const px = ((seed / 233280) * 1920);
+      const py = (((seed * 7) % 233280) / 233280) * 1080;
+      const size = 2 + ((seed * 3) % 7);
+      const spd = 8 + ((seed * 5) % 14);
+      const y = (py + frame * spd * 0.3) % 1100 - 50;
+      const x = px + Math.sin(frame / (fps * (6 + (i%5)))) * 8;
+      const opacity = 0.15 + Math.sin(frame / (fps * 4) + i) * 0.1;
+      particles.push(
+        <div key={i} style={{
+          position: "absolute", left: x, top: y, width: size, height: size,
+          borderRadius: "50%", background: i%3===0 ? accent : primary, opacity,
+          filter: `blur(${Math.ceil(size/2)}px)`,
+        }} />
+      );
+    }
+    return (
+      <AbsoluteFill style={{ background: bg }}>
+        {particles}
+        <AbsoluteFill style={{
+          background: "radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%)",
+        }} />
+      </AbsoluteFill>
+    );
+  }
 
   // Slow-moving gradient angles
   const angle1 = 135 + Math.sin(frame / (fps * 8)) * 30;
@@ -189,7 +237,7 @@ const AnimatedBackground: React.FC<{ theme: ThemeConfig }> = ({ theme }) => {
 
 interface Cut {
   id: string;
-  source: string;
+  source?: string;  // optional for typed full-frame scenes (e.g. big_year)
   in_seconds: number;
   out_seconds: number;
   layer?: string;
@@ -198,6 +246,10 @@ interface Cut {
   text?: string;
   stat?: string;
   subtitle?: string;
+  // Big year card props (type: "big_year")
+  year?: string;
+  yearFontSize?: number;
+  dimOverlay?: number;
   callout_type?: "info" | "warning" | "tip" | "quote";
   title?: string;
   // Video source trim — seek to this point in the source before playback.
@@ -268,20 +320,69 @@ interface Cut {
   screenshotSteps?: ScreenshotStep[];
   screenshotSize?: { width: number; height: number };
   cursorStartAt?: [number, number];
+  // Kinetic keyword props (type: "kinetic_keyword")
+  keywordColor?: string;
+  keywordGlow?: string;
+  slamFrames?: number;
+  holdFrames?: number;
+  // Poem quotation props (type: "poem_quote")
+  poemLines?: string[];
+  poemAttribution?: string;
+  poemSealText?: string;
+  paperColor?: string;
+  inkColor?: string;
+  // Rise/fall line (type: "rise_fall_line")
+  startYear?: number;
+  endYear?: number;
+  startX?: number;
+  endX?: number;
+  milestones?: { year?: number; x?: number; label: string; color?: string; height?: number; sub?: string }[];
+  dataPoints?: { x: number; y: number }[];
+  yLabels?: [string, string];
+  xTicks?: number[];
+  yMin?: number;
+  yMax?: number;
+  showArea?: boolean;
+  // Three panel split (type: "three_panel")
+  panels?: { keyword: string; subtitle: string; color: string }[];
+  // Brush wipe (type: "brush_wipe")
+  wipeDirection?: "left-to-right" | "right-to-left" | "top-to-bottom";
+  wipeColor?: string;
+  wipeMode?: boolean;
+  // End calligraphy (type: "end_calligraphy")
+  character?: string;
+  // CJK bar chart (type: "cjk_bar")
+  cjkBars?: { label: string; value: number; sub?: string; highlight?: boolean }[];
+  cjkBarUnit?: string;
+  cjkBarMaxValue?: number;
+  cjkBarPositiveColor?: string;
+  cjkBarNegativeColor?: string;
+  // Film grain overlay toggle (renders on all scenes when enabled via theme)
+  filmGrain?: boolean;
 }
 
 interface Overlay {
-  type: "section_title" | "stat_reveal" | "hero_title" | "provider_chip";
+  type: "section_title" | "stat_reveal" | "hero_title" | "provider_chip" | "cjk_chapter" | "count_up";
   in_seconds: number;
   out_seconds: number;
   text?: string;
   subtitle?: string;
   accentColor?: string;
+  titleColor?: string;
   position?: string;
   // provider_chip
   providers?: string[];
   cycleSeconds?: number;
   label?: string;
+  // count_up
+  start?: number;
+  end?: number;
+  prefix?: string;
+  suffix?: string;
+  endLabel?: string;
+  countDurationFrames?: number;
+  numberFontSize?: number;
+  labelFontSize?: number;
 }
 
 interface AudioLayer {
@@ -300,6 +401,7 @@ interface AudioConfig {
     /** Loop the music if it's shorter than the video duration. */
     loop?: boolean;
   };
+  sfx?: Array<AudioLayer & { startSeconds?: number }>;
 }
 
 export interface ExplainerProps {
@@ -307,6 +409,9 @@ export interface ExplainerProps {
   cuts: Cut[];
   overlays?: Overlay[];
   captions?: WordCaption[];
+  /** Single-line Chinese narration subtitles (pill-style, bottom-center).
+   *  These replace the English word-highlight captions for Chinese documentaries. */
+  subtitleCaptions?: CaptionCue[];
   audio?: AudioConfig;
 }
 
@@ -477,6 +582,25 @@ const VideoScene: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
+// KenBurnsShell — subtle slow push-in for data/stat scenes
+// ---------------------------------------------------------------------------
+
+const KenBurnsShell: React.FC<{ children: React.ReactNode; scale?: number; driftX?: number; driftY?: number }> = ({
+  children, scale = 0.04, driftX = -8, driftY = -4,
+}) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const p = Math.min(1, frame / durationInFrames);
+  return (
+    <AbsoluteFill style={{
+      transform: `scale(${1.02 + p * scale}) translate(${p * driftX}px, ${p * driftY}px)`,
+    }}>
+      {children}
+    </AbsoluteFill>
+  );
+};
+
+// ---------------------------------------------------------------------------
 // Scene renderer — maps cut type / source to the right component
 // ---------------------------------------------------------------------------
 
@@ -556,6 +680,9 @@ const BackgroundVideoLayer: React.FC<{
 };
 
 const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme }) => {
+  // Detect NIO dark-gold-cjk cinematic theme for automatic fintech upgrades
+  const isDarkCjk = theme.primaryColor === "#00B0FF";
+
   // Wrap component with background video or image if specified
   const maybeWrapWithBg = (element: React.ReactElement) => {
     if (cut.backgroundVideo) {
@@ -582,6 +709,48 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
     return element;
   };
 
+  // For data cuts on the dark-gold theme, inject ambient gold particles + scan lines under content
+  // and apply Ken Burns slow push-in wrapper (when bg is transparent / #0A0A0C so ambient shows through).
+  const dataTypes = new Set([
+    "bar_chart", "line_chart", "nio_big_stat", "kpi_grid", "stat_card",
+    "big_year", "kinetic_keyword", "text_card", "callout", "comparison",
+    "progress_bar", "cjk_bar", "rise_fall_line", "three_panel",
+  ]);
+  const isDataCut = cut.type ? dataTypes.has(cut.type) : false;
+  const bgTransparent = !cut.backgroundColor || cut.backgroundColor === "transparent"
+    || cut.backgroundColor === "#0A0A0C" || cut.backgroundColor === "rgba(0,0,0,0)";
+  const needsAmbient = isDarkCjk && isDataCut && bgTransparent && !cut.backgroundImage && !cut.backgroundVideo;
+  const needsKenBurns = isDarkCjk && isDataCut;
+
+  // Helper to wrap a data element with ambient + KB shell
+  const cinematicWrap = (el: React.ReactElement, applyVignette = false) => {
+    let wrapped = el;
+    if (applyVignette) {
+      wrapped = (
+        <AbsoluteFill>
+          {wrapped}
+          <AbsoluteFill style={{
+            pointerEvents: "none",
+            background: "radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.35) 100%)",
+          }} />
+        </AbsoluteFill>
+      );
+    }
+    if (needsAmbient) {
+      wrapped = (
+        <AbsoluteFill>
+          <GoldParticles count={24} color="#D4AF37" intensity={0.5} />
+          <SignalAccent accent="#D4AF37" count={6} opacity={0.06} />
+          {wrapped}
+        </AbsoluteFill>
+      );
+    }
+    if (needsKenBurns) {
+      wrapped = <KenBurnsShell>{wrapped}</KenBurnsShell>;
+    }
+    return wrapped;
+  };
+
   // Resolve the scene element based on cut type, then wrap with backgroundImage if set
   // Use transparent bg so the animated gradient background shows through
   // When no explicit backgroundColor on the cut, inherit from theme
@@ -590,16 +759,242 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   const textColor = cut.color || theme.textColor;
   const accent = cut.accentColor || theme.accentColor;
 
+  // Fintech/dark shorthands for chart components
+  const fintech = isDarkCjk;
+  const darkChart = isDarkCjk;
+
   // Explicit component types — use theme-derived defaults for colors
   if (cut.type === "text_card" && cut.text) {
-    return maybeWrapWithBg(
-      <TextCard text={cut.text} fontSize={cut.fontSize} color={textColor} backgroundColor={bgColor} />
+    return maybeWrapWithBg(cinematicWrap(
+      <TextCard text={cut.text} fontSize={cut.fontSize} color={textColor} backgroundColor={bgColor} dark={fintech} />
+    ));
+  }
+  if (cut.type === "big_year" && cut.year) {
+    // Full-bleed year card; background video must come via cut.backgroundVideo since
+    // BigYearCard applies its own dim overlay and sits on top of footage.
+    const { fps } = useVideoConfig();
+    const inner = (
+      <BigYearCard
+        year={cut.year}
+        subtitle={cut.subtitle}
+        accentColor={accent}
+        dimOverlay={cut.dimOverlay ?? 0.55}
+        yearFontSize={cut.yearFontSize}
+        accentBars={fintech}
+      />
+    );
+    if (cut.backgroundVideo) {
+      return (
+        <AbsoluteFill>
+          <OffthreadVideo
+            src={resolveAsset(cut.backgroundVideo)}
+            startFrom={Math.round((cut.backgroundVideoStart ?? 0) * fps)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            muted
+          />
+          {inner}
+          {(cut.filmGrain ?? false) && <FilmOverlay grainStrength={0.04} flickerStrength={0.02} lightLeak={false} />}
+        </AbsoluteFill>
+      );
+    }
+    return <AbsoluteFill style={{ background: bgColor }}>{cinematicWrap(inner)}{(cut.filmGrain ?? false) && <FilmOverlay grainStrength={0.04} />}</AbsoluteFill>;
+  }
+  if (cut.type === "kinetic_keyword" && cut.text) {
+    return (
+      <AbsoluteFill>
+        {cut.backgroundVideo && (
+          <OffthreadVideo
+            src={resolveAsset(cut.backgroundVideo)}
+            startFrom={Math.round((cut.backgroundVideoStart ?? 0) * useVideoConfig().fps)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            muted
+          />
+        )}
+        <AbsoluteFill style={{ background: `rgba(0,0,0,${cut.dimOverlay ?? 0.5})` }} />
+        <KineticKeyword
+          text={cut.text}
+          subtitle={cut.subtitle}
+          color={cut.keywordColor}
+          glowColor={cut.keywordGlow || accent}
+          fontSize={cut.fontSize}
+          slamFrames={cut.slamFrames}
+          holdFrames={cut.holdFrames}
+          lightSweep={(cut as any).lightSweep ?? fintech}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (cut.type === "poem_quote" && cut.poemLines) {
+    return (
+      <AbsoluteFill>
+        {cut.backgroundVideo && (
+          <OffthreadVideo
+            src={resolveAsset(cut.backgroundVideo)}
+            startFrom={Math.round((cut.backgroundVideoStart ?? 0) * useVideoConfig().fps)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            muted
+          />
+        )}
+        <PoemQuotation
+          lines={cut.poemLines}
+          attribution={cut.poemAttribution}
+          sealText={cut.poemSealText}
+          paperColor={cut.paperColor}
+          inkColor={cut.inkColor}
+          accentColor={accent}
+          fontSize={cut.fontSize || 46}
+          paperDrift={(cut as any).paperDrift ?? false}
+          inkBreath={(cut as any).inkBreath ?? false}
+          candleFlicker={(cut as any).candleFlicker ?? false}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (cut.type === "rise_fall_line" && cut.milestones) {
+    return (
+      <AbsoluteFill>
+        {cut.backgroundVideo && (
+          <OffthreadVideo
+            src={resolveAsset(cut.backgroundVideo)}
+            startFrom={Math.round((cut.backgroundVideoStart ?? 0) * useVideoConfig().fps)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            muted
+          />
+        )}
+        <RiseFallLine
+          startX={cut.startX ?? (cut.startYear || 618)}
+          endX={cut.endX ?? (cut.endYear || 907)}
+          dataPoints={(cut as any).dataPoints}
+          milestones={(cut.milestones as any).map((m: any) => ({
+            x: m.x ?? m.year,
+            label: m.label,
+            color: m.color,
+            height: m.height,
+            sub: m.sub ?? (m.year ? String(m.year) : undefined),
+          }))}
+          title={cut.text}
+          subtitle={(cut as any).subtitle}
+          lineColor={cut.keywordGlow || "#D4A84B"}
+          accentColor={accent}
+          bgOverlay={(cut as any).bgOverlay}
+          xLabel={(cut as any).xLabel}
+          yLabels={(cut as any).yLabels}
+          xTicks={(cut as any).xTicks}
+          yMin={(cut as any).yMin}
+          yMax={(cut as any).yMax}
+          showArea={(cut as any).showArea ?? true}
+        />
+      </AbsoluteFill>
+    );
+  }
+  if (cut.type === "three_panel" && cut.panels) {
+    return (
+      <AbsoluteFill>
+        {cut.backgroundVideo && (
+          <OffthreadVideo
+            src={resolveAsset(cut.backgroundVideo)}
+            startFrom={Math.round((cut.backgroundVideoStart ?? 0) * useVideoConfig().fps)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            muted
+          />
+        )}
+        <ThreePanelSplit panels={cut.panels} title={cut.text} />
+      </AbsoluteFill>
+    );
+  }
+  if (cut.type === "brush_wipe") {
+    return (
+      <BrushWipe
+        direction={(cut.wipeDirection as any) || "left-to-right"}
+        color={cut.wipeColor || "#C1292E"}
+        wipe={cut.wipeMode ?? true}
+      />
+    );
+  }
+  if (cut.type === "digital_rain") {
+    return (
+      <DigitalRain
+        convergeAt={(cut as any).convergeAt}
+        lockAt={(cut as any).lockAt}
+        finalNumber={(cut as any).finalNumber}
+        finalColor={(cut as any).finalColor}
+        bgColor={cut.backgroundColor || "#0A0A0C"}
+        rainColor={(cut as any).rainColor || "#00B0FF"}
+        accentColor={accent}
+      />
+    );
+  }
+  if (cut.type === "stamp_montage") {
+    return (
+      <StampMontage
+        stamps={(cut as any).stamps}
+        finalStamp={(cut as any).finalStamp}
+        bgColor={cut.backgroundColor || "#F5E6C8"}
+        paperColor={(cut as any).paperColor || "#F5E6C8"}
+      />
+    );
+  }
+  if (cut.type === "nio_big_stat" || (cut.type === "kpi_grid" && (cut as any).items)) {
+    const items = (cut as any).items || (cut as any).chartData?.map((m: any) => ({
+      value: m.value, subtitle: m.sub, color: m.color, prefix: m.label,
+    }));
+    const stat = (
+      <NioBigStat
+        title={cut.title}
+        items={items}
+        columns={(cut.columns as 1|2|3) || 1}
+        titleColor={(cut as any).accentColor || "#D4AF37"}
+        bgColor={cut.backgroundImage ? "transparent" : (cut.backgroundColor || (fintech ? "transparent" : "#0A0A0C"))}
+        dark={fintech}
+      />
+    );
+    const wrapped = needsKenBurns ? <KenBurnsShell>{stat}</KenBurnsShell> : stat;
+    if (cut.backgroundImage) {
+      return (
+        <BackgroundImageLayer
+          src={cut.backgroundImage}
+          overlayOpacity={cut.backgroundOverlay ?? 0.6}
+        >
+          {wrapped}
+        </BackgroundImageLayer>
+      );
+    }
+    return needsAmbient ? (
+      <AbsoluteFill>
+        <GoldParticles count={24} color="#D4AF37" intensity={0.5} />
+        <SignalAccent accent="#D4AF37" count={6} opacity={0.06} />
+        {wrapped}
+      </AbsoluteFill>
+    ) : wrapped;
+  }
+  if (cut.type === "end_calligraphy") {
+    return (
+      <EndCalligraphy
+        character={cut.character || "唐"}
+        subtitle={cut.subtitle}
+        color={cut.inkColor || "#1A1410"}
+        accentColor={accent}
+      />
+    );
+  }
+  if (cut.type === "cjk_bar" && cut.cjkBars) {
+    return (
+      <CJKBarChart
+        data={cut.cjkBars}
+        title={cut.text}
+        subtitle={cut.subtitle}
+        unit={cut.cjkBarUnit}
+        maxValue={cut.cjkBarMaxValue}
+        positiveColor={cut.cjkBarPositiveColor || "#D4A84B"}
+        negativeColor={cut.cjkBarNegativeColor || "#C1292E"}
+        bgOverlay={0.75}
+      />
     );
   }
   if (cut.type === "stat_card" && cut.stat) {
-    return maybeWrapWithBg(
-      <StatCard stat={cut.stat} subtitle={cut.subtitle} accentColor={accent} backgroundColor={bgColor} />
-    );
+    return maybeWrapWithBg(cinematicWrap(
+      <StatCard stat={cut.stat} subtitle={cut.subtitle} accentColor={accent} backgroundColor={bgColor} dark={fintech} />
+    ));
   }
   if (cut.type === "callout" && cut.text) {
     return maybeWrapWithBg(
@@ -657,25 +1052,37 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
 
   // --- Chart types — use theme.chartColors as default palette ---
   if (cut.type === "bar_chart" && cut.chartData) {
-    return maybeWrapWithBg(
+    const anyCut = cut as any;
+    return maybeWrapWithBg(cinematicWrap(
       <BarChart
         data={cut.chartData} title={cut.title} colors={cut.chartColors || theme.chartColors}
         animationStyle={(cut.chartAnimation as any) || "grow-up"}
-        showGrid={cut.showGrid} showValues={cut.showValues} backgroundColor={bgColor}
+        showGrid={cut.showGrid ?? true} showValues={cut.showValues ?? true} backgroundColor={bgColor}
         textColor={textColor}
-      />
-    );
+        variant={fintech ? "fintech" : "default"} dark={darkChart}
+        xLabel={cut.xLabel} yLabel={cut.yLabel}
+        referenceLines={anyCut.referenceLines}
+        valueFormatter={anyCut.valueFormatter}
+      />, true // apply chart vignette
+    ));
   }
   if (cut.type === "line_chart" && cut.chartSeries) {
-    return maybeWrapWithBg(
+    const anyCut = cut as any;
+    return maybeWrapWithBg(cinematicWrap(
       <LineChart
         series={cut.chartSeries} title={cut.title} colors={cut.chartColors || theme.chartColors}
         animationStyle={(cut.chartAnimation as any) || "draw"}
-        showGrid={cut.showGrid} showMarkers={cut.showMarkers} showLegend={cut.showLegend}
+        showGrid={cut.showGrid ?? true} showMarkers={cut.showMarkers ?? true} showLegend={cut.showLegend ?? false}
         xLabel={cut.xLabel} yLabel={cut.yLabel} backgroundColor={bgColor}
         textColor={textColor}
-      />
-    );
+        variant={fintech ? "fintech" : "default"} dark={darkChart}
+        xLabels={anyCut.xLabels} smooth={anyCut.smooth ?? fintech}
+        highlightEndpoint={anyCut.highlightEndpoint ?? fintech}
+        referenceLines={anyCut.referenceLines}
+        referenceBands={anyCut.referenceBands}
+        valueFormatter={anyCut.valueFormatter}
+      />, true // apply chart vignette
+    ));
   }
   if (cut.type === "pie_chart" && cut.chartData) {
     return maybeWrapWithBg(
@@ -748,20 +1155,39 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   const animation = cut.animation || cut.transform?.animation;
 
   if (cut.source && isImage(cut.source)) {
-    return maybeWrapWithBg(<ImageScene src={cut.source} animation={animation} />);
+    const dim = (cut as any).dim as number | undefined;
+    return (
+      <AbsoluteFill>
+        {maybeWrapWithBg(<ImageScene src={cut.source} animation={animation} />)}
+        {dim !== undefined && dim > 0 && (
+          <AbsoluteFill style={{ background: `rgba(0,0,0,${dim})`, pointerEvents: "none" }} />
+        )}
+      </AbsoluteFill>
+    );
   }
 
   if (cut.source && isVideo(cut.source)) {
-    return maybeWrapWithBg(
-      <VideoScene
-        src={cut.source}
-        startFrom={cut.source_in_seconds ?? 0}
-        transitionIn={cut.transition_in}
-        transitionOut={cut.transition_out}
-        transitionDuration={cut.transition_duration}
-        sceneDurationSeconds={cut.out_seconds - cut.in_seconds}
-        backgroundColor={cut.backgroundColor}
-      />,
+    const dim = (cut as any).dim as number | undefined;
+    return (
+      <AbsoluteFill>
+        {maybeWrapWithBg(
+          <AbsoluteFill>
+            <VideoScene
+              src={cut.source}
+              startFrom={cut.source_in_seconds ?? 0}
+              transitionIn={cut.transition_in}
+              transitionOut={cut.transition_out}
+              transitionDuration={cut.transition_duration}
+              sceneDurationSeconds={cut.out_seconds - cut.in_seconds}
+              backgroundColor={cut.backgroundColor}
+            />
+          </AbsoluteFill>,
+        )}
+        {dim !== undefined && dim > 0 && (
+          <AbsoluteFill style={{ background: `rgba(0,0,0,${dim})`, pointerEvents: "none" }} />
+        )}
+        {(cut.filmGrain ?? true) && <FilmOverlay grainStrength={0.05} />}
+      </AbsoluteFill>
     );
   }
 
@@ -785,7 +1211,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
   if (overlay.type === "section_title") {
     return (
       <SectionTitle
-        title={overlay.text ?? ""}
+        title={overlay.text || ""}
         subtitle={overlay.subtitle}
         accentColor={overlay.accentColor || theme.accentColor}
         textColor={theme.textColor}
@@ -796,7 +1222,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
   if (overlay.type === "stat_reveal") {
     return (
       <StatReveal
-        stat={overlay.text ?? ""}
+        stat={overlay.text || ""}
         label={overlay.subtitle}
         accentColor={overlay.accentColor || theme.accentColor}
         textColor={theme.textColor}
@@ -807,7 +1233,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
   if (overlay.type === "hero_title") {
     return (
       <HeroTitle
-        title={overlay.text ?? ""}
+        title={overlay.text || ""}
         subtitle={overlay.subtitle}
         accentColor={overlay.accentColor || theme.accentColor}
         textColor={theme.textColor}
@@ -827,6 +1253,33 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
       />
     );
   }
+  if (overlay.type === "cjk_chapter") {
+    return (
+      <CJKChapterCard
+        title={overlay.text || ""}
+        subtitle={overlay.subtitle}
+        accentColor={overlay.accentColor}
+        position={(overlay.position as any) || "top-left"}
+      />
+    );
+  }
+  if (overlay.type === "count_up") {
+    return (
+      <CountUpNumber
+        start={overlay.start ?? 0}
+        end={overlay.end ?? 0}
+        prefix={overlay.prefix}
+        suffix={overlay.suffix}
+        label={overlay.text}
+        endLabel={overlay.endLabel}
+        countDurationFrames={overlay.countDurationFrames}
+        accentColor={overlay.accentColor}
+        numberFontSize={overlay.numberFontSize}
+        labelFontSize={overlay.labelFontSize}
+        position={(overlay.position as any) || "bottom-right"}
+      />
+    );
+  }
   return null;
 };
 
@@ -835,7 +1288,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
 // ---------------------------------------------------------------------------
 
 export const Explainer: React.FC<ExplainerProps> = (props) => {
-  const { cuts, overlays, captions, audio } = props;
+  const { cuts, overlays, captions, subtitleCaptions, audio } = props;
   const { fps, durationInFrames } = useVideoConfig();
 
   // Resolve theme from props — playbook name, theme name, or custom themeConfig
@@ -873,7 +1326,7 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
       })}
 
       {/* Layer 3: Captions (word-by-word highlight) */}
-      {captions && captions.length > 0 && (
+      {captions && captions.length > 0 && !subtitleCaptions && (
         <CaptionOverlay
           words={captions}
           wordsPerPage={6}
@@ -882,6 +1335,11 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
           highlightColor={theme.captionHighlightColor}
           backgroundColor={theme.captionBackgroundColor}
         />
+      )}
+
+      {/* Layer 3b: Single-line Chinese narration subtitles (Songti pill) */}
+      {subtitleCaptions && subtitleCaptions.length > 0 && (
+        <ChineseSubtitle captions={subtitleCaptions} />
       )}
 
       {/* Layer 4: Audio — narration */}
@@ -918,6 +1376,19 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
           }}
         />
       )}
+
+      {/* Layer 4: Audio — SFX (one-shots positioned in time) */}
+      {audio?.sfx?.map((s, i) => {
+        const start = Math.round((s.startSeconds ?? 0) * fps);
+        return (
+          <Audio
+            key={`sfx-${i}`}
+            src={resolveAsset(s.src)}
+            startFrom={start}
+            volume={s.volume ?? 0.8}
+          />
+        );
+      })}
     </AbsoluteFill>
   );
 };

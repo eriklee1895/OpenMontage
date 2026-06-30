@@ -209,6 +209,8 @@ stages:
     tools_available:
       - image_selector
       - tts_selector
+      - tts_to_captions
+      - subtitle_gen
       - music_gen
       - character_rig_renderer
     checkpoint_required: true

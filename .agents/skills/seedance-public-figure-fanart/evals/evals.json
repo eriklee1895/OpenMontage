@@ -1,0 +1,20 @@
+{
+  "skill_name": "seedance-public-figure-fanart",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use Seedance to make a funny short about current World Cup hot topics featuring Mbappe, Yamal, Haaland, Salah, and Bellingham. Make it feel timely and mostly take place on the pitch.",
+      "expected_output": "A Seedance production plan and prompts that frame the scene as fictional fan-art, avoid real-face reference uploads, limit public figures per shot, convert hot topics into physical pitch mechanisms, and recommend batch generation settings."
+    },
+    {
+      "id": 2,
+      "prompt": "My Seedance prompt with Messi, Ronaldo, VAR, and ten famous players failed with OutputVideoSensitiveContentDetected.PolicyViolation. Rewrite it so it is more likely to pass but keeps the joke.",
+      "expected_output": "A diagnosis of IP/public-figure density and a rewritten prompt that reduces the number of public figures, removes fake broadcast/VAR specificity or makes it abstract, avoids text/logos, and preserves a clear visual comedy setup."
+    },
+    {
+      "id": 3,
+      "prompt": "I want Taylor Swift, Elon Musk, and Timothee Chalamet in a fictional funny Seedance scene reacting to a tech product launch. Make it cinematic but clearly not real.",
+      "expected_output": "A safe fictional fan-art prompt that avoids endorsements, interviews, fake claims, voice cloning, and real logo/text reliance, using role-based behavior and a physical visual joke instead."
+    }
+  ]
+}

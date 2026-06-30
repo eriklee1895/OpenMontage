@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "captions.schema.json",
+  "title": "CaptionCue[]",
+  "description": "Canonical caption cue array used across OpenMontage. Shared by TtsToCaptions (ground-truth), VolcAsr (transcribed), Remotion ChineseSubtitle, Pillow burn_subtitles, and FFmpeg SubtitleGen.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["text", "startMs", "endMs"],
+    "properties": {
+      "text": {
+        "type": "string",
+        "description": "Display text (punctuation trimmed per style rules)."
+      },
+      "startMs": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Cue start in milliseconds, relative to composition/track origin."
+      },
+      "endMs": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Cue end in milliseconds."
+      }
+    },
+    "additionalProperties": true
+  }
+}

@@ -72,11 +72,33 @@ result = selector.execute({
     "preferred_provider": "seedance",
     "operation": "text_to_video",       # or image_to_video / reference_to_video
     "aspect_ratio": "21:9",             # 21:9 / 16:9 / 9:16 / 4:3 / 1:1 / 3:4
-    "duration": "10",                   # auto / 4..15
-    "resolution": "720p",               # 480p / 720p
+    "duration": "10",                   # auto / 4..15 (see parameter table below)
+    "resolution": "720p",               # 480p / 720p / 1080p (1080p only on direct endpoints like seedance_ark, not fal.ai)
     "output_path": "projects/<proj>/assets/video/clip_01.mp4",
 })
 ```
+
+### Batch mode (preferred for multi-shot production)
+
+When generating many clips for a single video (the common case in OpenMontage), **use the `seedance_ark` tool's batch API** — it submits all prompts in one call with NO per-submit QPS limit, then polls concurrently:
+
+```python
+sd = registry._tools["seedance_ark"]
+result = sd.execute({
+    "prompts": [                         # array of prompts — submit ALL shots at once
+        {"prompt": SHOT1_PROMPT, "duration": 15, "resolution": "1080p", "ratio": "16:9"},
+        {"prompt": SHOT2_PROMPT, "duration": 15, "resolution": "1080p", "ratio": "16:9"},
+        # ...
+    ],
+    "duration": 15,                      # default for all shots
+    "resolution": "1080p",
+    "ratio": "16:9",
+    "output_dir": "projects/<proj>/assets/video/",
+    "poll_concurrency": 16,              # poll 16 tasks in parallel (matches backend ~10-14 gen concurrency)
+})
+```
+
+Submit concurrency is effectively unlimited (all tasks submitted at once). Backend generation concurrency has been empirically measured at **10-14 parallel generations** for standard Volcengine Ark accounts (mid-2026), so `poll_concurrency=16` is a safe default that keeps up without spamming empty polls. The old "3 personal / 10 enterprise" guidance is stale.
 
 Direct call to the provider tool (only when you must bypass the selector):
 
@@ -234,12 +256,13 @@ Shot 3 (extreme close-up, rack focus): hero's eyes open, wind whipping.
 
 | Parameter | Guidance |
 |---|---|
-| `duration` | `5`–`8` for hero shots, `10`–`12` for full scenes with multi-shot cuts, `4` for quick inserts. `auto` when unsure. |
+| `duration` | Use **15s for hero/production shots** (max, gives edit headroom — trim in post), `10`–`12` for standard scenes, `4`–`6` for quick inserts/montage beats. `auto` when unsure. Seedance 2.0 is stable at 15s; the old "5–8s for hero" advice is stale. |
 | `aspect_ratio` | `21:9` for cinematic trailers, `16:9` for broadcast / YouTube, `9:16` for Reels/Shorts/TikTok |
-| `resolution` | `720p` default. Drop to `480p` for cost-capped batch previews, not for finals |
+| `resolution` | `1080p` for finals on endpoints that support it (seedance_ark / direct Volcengine endpoints); `720p` default on fal.ai/Replicate. Drop to `480p` for previews only, not finals. |
 | `generate_audio` | Keep **on** unless you have a specific reason to mute — Seedance's moat is synced audio. Strip audio downstream in compose if needed. |
 | `model_variant` | `standard` for hero/cinematic shots; `fast` only for b-roll, previews, or when latency is the hard constraint |
 | `seed` | Set a seed before iterating variants of a chosen shot — everything else held constant |
+| `poll_concurrency` (batch only) | `16` is a safe high default (matches backend ~10–14 gen concurrency). No submit-side QPS limit exists. |
 
 ## What to avoid
 

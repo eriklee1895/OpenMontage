@@ -46,6 +46,12 @@ export interface CinematicWordCaption {
   endMs: number;
 }
 
+export interface CinematicCaptionCue {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
 export interface CinematicCaptionConfig {
   words: CinematicWordCaption[];
   wordsPerPage?: number;
@@ -64,4 +70,7 @@ export interface CinematicRendererProps {
   soundtrack?: CinematicSoundtrack;
   music?: CinematicSoundtrack;
   captions?: CinematicCaptionConfig;
+  /** Single-line Chinese narration subtitles (Songti pill, bottom-center).
+   *  When provided, these REPLACE the English word-highlight captions. */
+  subtitleCaptions?: CinematicCaptionCue[];
 }

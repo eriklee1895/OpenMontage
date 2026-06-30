@@ -122,6 +122,7 @@ stages:
     optional_tools:
       - subtitle_gen
       - tts_selector
+      - tts_to_captions
       - image_selector
       - video_selector
       - diagram_gen
@@ -131,6 +132,7 @@ stages:
     tools_available:
       - subtitle_gen
       - tts_selector
+      - tts_to_captions
       - image_selector
       - video_selector
       - diagram_gen

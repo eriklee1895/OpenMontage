@@ -1,5 +1,9 @@
 # Asset Director — Talking Head Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing subtitle assets, read **`skills/core/captions.md`**. Talking-head uses user-supplied spoken footage (no TTS narration), so captions MUST come from `volc_asr` (Chinese) / `transcriber` (WhisperX, multilingual). Do not attempt to fabricate captions from a script without ASR.
+
 ## When to Use
 
 You have a scene plan and script. Your job is to generate the supporting assets for a talking-head video: subtitles, extracted audio, overlay graphics (charts, text cards, stat reveals), and any supplementary visuals.

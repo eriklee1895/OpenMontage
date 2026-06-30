@@ -175,8 +175,10 @@ stages:
       - proposal_packet
     produces:
       - asset_manifest
-    optional_tools:
+    required_tools:
       - tts_selector
+      - tts_to_captions
+    optional_tools:
       - image_selector
       - video_selector
       - math_animate
@@ -189,8 +191,10 @@ stages:
       - blender_world
       - music_gen
       - fal_elevenlabs_music
+      - subtitle_gen
     tools_available:
       - tts_selector
+      - tts_to_captions
       - image_selector
       - video_selector
       - math_animate
@@ -203,6 +207,7 @@ stages:
       - blender_world
       - music_gen
       - fal_elevenlabs_music
+      - subtitle_gen
     checkpoint_required: true
     human_approval_default: true
     review_focus:

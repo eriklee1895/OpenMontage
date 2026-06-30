@@ -1,5 +1,9 @@
 # Asset Director - Avatar Spokesperson Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing subtitle/caption assets, read **`skills/core/captions.md`**. Avatar narration is self-TTS-driven via `tts_selector`, so captions MUST come from `tts_to_captions` (ground-truth from script + TTS manifest). Keep `volc_asr`/`transcriber` only for the case where a human-recorded VO track is supplied instead of TTS.
+
 ## When To Use
 
 This stage prepares the actual spokesperson ingredients: narration, avatar or lip-sync footage, subtitle assets, branded backgrounds, and the minimal support graphics needed to complete the cut.

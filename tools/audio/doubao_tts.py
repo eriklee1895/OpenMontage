@@ -1,7 +1,15 @@
-"""Doubao Speech text-to-speech provider tool."""
+"""Doubao / Volcengine seed-tts-2.0 text-to-speech provider tool.
+
+Uses the modern unidirectional streaming endpoint
+(`https://openspeech.bytedance.com/api/v3/tts/unidirectional`) with the
+`X-Api-Key` / `X-Api-Resource-Id` header flow. Audio is returned as
+base64-encoded chunks inside an NDJSON-style chunked HTTP response and is
+reassembled into a single MP3 (default) on disk.
+"""
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import time
@@ -25,43 +33,56 @@ from tools.base_tool import (
 
 class DoubaoTTS(BaseTool):
     name = "doubao_tts"
-    version = "0.1.0"
+    version = "0.2.0"
     tier = ToolTier.VOICE
     capability = "tts"
     provider = "doubao"
-    stability = ToolStability.EXPERIMENTAL
+    stability = ToolStability.BETA
     execution_mode = ExecutionMode.ASYNC
     determinism = Determinism.STOCHASTIC
     runtime = ToolRuntime.API
 
     dependencies = []
     install_instructions = (
-        "Set DOUBAO_SPEECH_API_KEY to a Volcengine Doubao Speech API Key.\n"
-        "Optional: set DOUBAO_SPEECH_VOICE_TYPE to the default speaker voice.\n"
-        "Use the new console API key flow; do not pass app id/access token as the API key."
+        "Set VOLC_SPEECH_API_KEY to a Volcengine Speech API Key for seed-tts-2.0.\n"
+        "  - The legacy env var DOUBAO_SPEECH_API_KEY is still accepted as a fallback.\n"
+        "  - Resolution order: VOLC_SPEECH_API_KEY (env), DOUBAO_SPEECH_API_KEY (env),\n"
+        "    then .env in the project root, then ~/.volcengine.env.\n"
+        "Optional: set VOLC_SPEECH_VOICE_TYPE (or legacy DOUBAO_SPEECH_VOICE_TYPE)\n"
+        "to override the default speaker. Default: zh_female_vv_uranus_bigtts (Vivi 2.0).\n"
+        "Use the new-console X-Api-Key flow; do NOT pass app id / access token as the API key."
     )
     fallback = "google_tts"
     fallback_tools = ["google_tts", "elevenlabs_tts", "openai_tts", "piper_tts"]
-    agent_skills = ["doubao-tts", "text-to-speech"]
+    agent_skills = ["volcengine-tts", "doubao-tts", "text-to-speech"]
 
     capabilities = [
         "text_to_speech",
         "voice_selection",
         "multilingual",
-        "timestamp_alignment",
     ]
     supports = {
         "voice_cloning": False,
         "multilingual": True,
         "offline": False,
         "native_audio": True,
+        # Per-character timestamps via audio_params.enable_subtitle=true on the
+        # HTTP unidirectional endpoint. Stream returns sentence.words[] with
+        # {word, startTime, endTime, confidence} (seconds) per sentence frame.
+        # Verified 2026-06 against https://www.volcengine.com/docs/6561/2528925.
+        # Sidecar written to <output_path>.words.json (ms units) for
+        # TtsToCaptions word-aligned cue timing.
         "timestamps": True,
-        "long_text_async": True,
+        # Single-request text length is bounded (~300 CJK chars). Longer text
+        # must be split by the caller at sentence boundaries (。) and composed
+        # as multiple acts in the TTS manifest; TtsToCaptions handles that.
+        "long_text_single_request": False,
     }
     best_for = [
-        "natural Mandarin narration",
-        "Chinese explainer voiceovers with character-level timestamps",
-        "long-form narration that needs subtitle alignment",
+        "natural Mandarin narration (seed-tts-2.0 Uranus voices)",
+        "multilingual narration across Chinese, English, Japanese, Spanish, Indonesian, Portuguese, Korean and Chinese dialects",
+        "expressive character voiceovers via seed-tts-2.0-expressive",
+        "long-form explainer narration with 80+ Uranus speaker IDs",
     ]
     not_good_for = [
         "fully offline production",
@@ -76,17 +97,35 @@ class DoubaoTTS(BaseTool):
             "text": {"type": "string", "description": "Text to convert to speech"},
             "voice_id": {
                 "type": "string",
-                "description": "Doubao speaker/voice_type. Defaults to DOUBAO_SPEECH_VOICE_TYPE.",
+                "description": (
+                    "seed-tts-2.0 speaker id, e.g. zh_female_vv_uranus_bigtts (Vivi 2.0), "
+                    "en_female_dacey_uranus_bigtts (Dacey, en-US). Defaults to "
+                    "VOLC_SPEECH_VOICE_TYPE / DOUBAO_SPEECH_VOICE_TYPE or "
+                    "zh_female_vv_uranus_bigtts."
+                ),
+            },
+            "language": {
+                "type": "string",
+                "description": (
+                    "Optional explicit language hint passed as req_params.explicit_language "
+                    "(e.g. zh-cn, en-US, ja-jp)."
+                ),
+            },
+            "model": {
+                "type": "string",
+                "enum": ["seed-tts-2.0-standard", "seed-tts-2.0-expressive"],
+                "default": "seed-tts-2.0-standard",
+                "description": "seed-tts-2.0 model variant. 'expressive' supports stronger emotion / styling.",
             },
             "resource_id": {
                 "type": "string",
                 "default": "seed-tts-2.0",
-                "description": "Volcengine resource id. Use seed-tts-2.0 for Doubao Speech 2.0 voices.",
+                "description": "Volcengine X-Api-Resource-Id. Keep as seed-tts-2.0 for Uranus voices.",
             },
             "format": {
                 "type": "string",
                 "default": "mp3",
-                "enum": ["mp3", "ogg_opus", "pcm"],
+                "enum": ["mp3", "ogg_opus", "pcm", "wav"],
             },
             "sample_rate": {
                 "type": "integer",
@@ -98,37 +137,75 @@ class DoubaoTTS(BaseTool):
                 "default": 0,
                 "minimum": -50,
                 "maximum": 100,
-                "description": "Doubao speech rate. 0=normal, 100=2x, -50=0.5x.",
+                "description": "seed-tts-2.0 speech rate. 0 = normal, positive = faster.",
             },
-            "enable_timestamp": {
+            "loudness_rate": {
+                "type": "integer",
+                "default": 0,
+                "description": "Output loudness adjustment. 0 = default.",
+            },
+            "pitch": {
+                "type": "integer",
+                "default": 0,
+                "description": "Pitch adjustment passed under post_process.pitch when non-zero.",
+            },
+            "context_texts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Optional voice instruction snippets passed as req_params.context_texts, "
+                    "e.g. ['用温柔的语气说话']."
+                ),
+            },
+            "ssml": {
                 "type": "boolean",
-                "default": True,
-                "description": "Return sentence/word timing metadata when supported by the selected endpoint.",
+                "default": False,
+                "description": "Treat input text as SSML.",
             },
             "disable_markdown_filter": {
                 "type": "boolean",
                 "default": False,
-                "description": "Pass through Doubao markdown filtering behavior. Defaults to API-safe false.",
             },
-            "return_usage": {
+            "disable_emoji_filter": {
+                "type": "boolean",
+                "default": False,
+            },
+            "aigc_watermark": {
+                "type": "boolean",
+                "default": False,
+            },
+            "enable_latex_tn": {
+                "type": "boolean",
+                "default": False,
+            },
+            "latex_parser": {
+                "type": "string",
+                "enum": ["v1", "v2"],
+                "description": "Force latex parser version. v2 also disables markdown filter.",
+            },
+            "silence_duration": {
+                "type": "integer",
+                "description": "Optional trailing silence in ms, forwarded inside req_params.additions.",
+            },
+            "enable_subtitle": {
                 "type": "boolean",
                 "default": True,
-                "description": "Request usage token data from Volcengine when available.",
+                "description": (
+                    "If true (default), request per-character timestamps in the response "
+                    "stream. Parsed into <output_path>.words.json as "
+                    "[{word,startMs,endMs,confidence}] and consumed by TtsToCaptions for "
+                    "phoneme-accurate cue timing. Costs nothing extra (same billing, same "
+                    "audio bytes), adds ~600ms tail latency (forced alignment after audio "
+                    "finishes; first-byte time unchanged). Set false for low-latency/realtime "
+                    "use or benchmark baselines — then TtsToCaptions silently falls back to "
+                    "char-proportional timing (blunter cut points, no error; observable via "
+                    "its word_aligned_acts/char_proportional_acts output counts)."
+                ),
             },
             "output_path": {"type": "string"},
-            "metadata_path": {
+            "request_id": {
                 "type": "string",
-                "description": "Where to save the full query JSON. Defaults next to output_path.",
-            },
-            "poll_interval_seconds": {
-                "type": "number",
-                "default": 2.0,
-                "minimum": 0.5,
-            },
-            "timeout_seconds": {
-                "type": "integer",
-                "default": 300,
-                "minimum": 30,
+                "description": "Optional override for X-Api-Request-Id (defaults to a new uuid4).",
             },
         },
     }
@@ -136,12 +213,30 @@ class DoubaoTTS(BaseTool):
     output_schema = {
         "type": "object",
         "properties": {
+            "audio_path": {"type": "string"},
             "output": {"type": "string"},
-            "metadata_path": {"type": "string"},
-            "task_id": {"type": "string"},
-            "audio_duration_seconds": {"type": ["number", "null"]},
-            "sentences": {"type": "array"},
-            "usage": {"type": ["object", "null"]},
+            "duration_ms": {"type": ["integer", "null"]},
+            "speaker": {"type": "string"},
+            "format": {"type": "string"},
+            "sample_rate": {"type": "integer"},
+            "log_id": {"type": ["string", "null"]},
+            "text_words": {"type": ["integer", "null"]},
+            "words_path": {
+                "type": ["string", "null"],
+                "description": (
+                    "Path to sidecar JSON holding per-word timestamps "
+                    "[{word,startMs,endMs,confidence}]. Only present when "
+                    "enable_subtitle is true and the endpoint returns words."
+                ),
+            },
+            "word_count": {
+                "type": "integer",
+                "description": (
+                    "Number of per-character timestamp entries written to words_path. "
+                    "0 when enable_subtitle is false (no words sidecar). "
+                    "For the billed character count see text_words."
+                ),
+            },
         },
     }
     artifact_schema = {
@@ -153,52 +248,67 @@ class DoubaoTTS(BaseTool):
         cpu_cores=1, ram_mb=256, vram_mb=0, disk_mb=50, network_required=True
     )
     retry_policy = RetryPolicy(
-        max_retries=2,
-        backoff_seconds=2.0,
-        retryable_errors=["timeout", "rate_limit", "quota exceeded for types: concurrency"],
+        max_retries=3,
+        backoff_seconds=1.0,
+        retryable_errors=["timeout", "rate_limit", "55000000", "internal"],
     )
-    idempotency_key_fields = ["text", "voice_id", "resource_id", "speech_rate", "sample_rate"]
+    idempotency_key_fields = ["text", "voice_id", "resource_id", "model", "speech_rate", "sample_rate"]
     side_effects = [
         "writes audio file to output_path",
-        "writes Doubao query metadata JSON next to output_path",
-        "calls Volcengine Doubao Speech API",
+        "calls Volcengine seed-tts-2.0 unidirectional streaming endpoint",
     ]
     user_visible_verification = [
-        "Listen to generated audio for Mandarin naturalness and pacing",
-        "Check timestamp JSON before building subtitles",
+        "Listen to generated audio for naturalness, language, and pacing",
+        "Check that the saved file plays end-to-end and matches the requested format",
     ]
-    quality_score = 0.88
-    latency_p50_seconds = 8.0
+    quality_score = 0.9
+    latency_p50_seconds = 4.0
 
-    SUBMIT_URL = "https://openspeech.bytedance.com/api/v3/tts/submit"
-    QUERY_URL = "https://openspeech.bytedance.com/api/v3/tts/query"
+    TTS_URL = "https://openspeech.bytedance.com/api/v3/tts/unidirectional"
     DEFAULT_RESOURCE_ID = "seed-tts-2.0"
-    DEFAULT_VOICE_ENV = "DOUBAO_SPEECH_VOICE_TYPE"
+    DEFAULT_MODEL = "seed-tts-2.0-standard"
+    DEFAULT_VOICE = "zh_female_vv_uranus_bigtts"
+    PRIMARY_API_KEY_ENV = "VOLC_SPEECH_API_KEY"
+    LEGACY_API_KEY_ENV = "DOUBAO_SPEECH_API_KEY"
+    PRIMARY_VOICE_ENV = "VOLC_SPEECH_VOICE_TYPE"
+    LEGACY_VOICE_ENV = "DOUBAO_SPEECH_VOICE_TYPE"
+    API_SUCCESS_CODES = {0, 20000000}
+    MAX_RETRIES = 3
+
+    # ------------------------------------------------------------------
+    # availability + cost
+    # ------------------------------------------------------------------
 
     def get_status(self) -> ToolStatus:
-        if os.environ.get("DOUBAO_SPEECH_API_KEY"):
+        if self._resolve_api_key():
             return ToolStatus.AVAILABLE
         return ToolStatus.UNAVAILABLE
 
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
-        # Volcengine bills Doubao Speech 2.0 by characters. Keep this conservative
-        # and prefer provider-returned usage when available.
         return round(len(inputs.get("text", "")) * 0.000015, 4)
 
-    def execute(self, inputs: dict[str, Any]) -> ToolResult:
-        api_key = os.environ.get("DOUBAO_SPEECH_API_KEY")
-        if not api_key:
-            return ToolResult(success=False, error="No Doubao Speech API key. " + self.install_instructions)
+    # ------------------------------------------------------------------
+    # execute
+    # ------------------------------------------------------------------
 
-        voice_id = inputs.get("voice_id") or os.environ.get(self.DEFAULT_VOICE_ENV)
-        if not voice_id:
+    def execute(self, inputs: dict[str, Any]) -> ToolResult:
+        api_key = self._resolve_api_key()
+        if not api_key:
             return ToolResult(
                 success=False,
-                error=(
-                    "No Doubao voice_id provided. Pass voice_id or set "
-                    f"{self.DEFAULT_VOICE_ENV} in the environment."
-                ),
+                error=f"{self.PRIMARY_API_KEY_ENV} not set. " + self.install_instructions,
             )
+
+        text = (inputs or {}).get("text")
+        if not text or not str(text).strip():
+            return ToolResult(success=False, error="Doubao TTS requires non-empty 'text'.")
+
+        voice_id = (
+            inputs.get("voice_id")
+            or os.environ.get(self.PRIMARY_VOICE_ENV)
+            or os.environ.get(self.LEGACY_VOICE_ENV)
+            or self.DEFAULT_VOICE
+        )
 
         start = time.time()
         try:
@@ -211,187 +321,344 @@ class DoubaoTTS(BaseTool):
             result.cost_usd = self.estimate_cost(inputs)
         return result
 
+    # ------------------------------------------------------------------
+    # core synthesis
+    # ------------------------------------------------------------------
+
     def _generate(self, inputs: dict[str, Any], *, api_key: str, voice_id: str) -> ToolResult:
         import requests
 
         text = inputs["text"]
         fmt = inputs.get("format", "mp3")
+        sample_rate = int(inputs.get("sample_rate", 24000))
         resource_id = inputs.get("resource_id", self.DEFAULT_RESOURCE_ID)
-        output_path = Path(inputs.get("output_path", f"doubao_tts.{self._extension_for_format(fmt)}"))
-        metadata_path = Path(
-            inputs.get("metadata_path") or output_path.with_suffix(output_path.suffix + ".json")
+        model = inputs.get("model", self.DEFAULT_MODEL)
+
+        output_path = Path(
+            inputs.get("output_path", f"doubao_tts.{self._extension_for_format(fmt)}")
         )
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        metadata_path.parent.mkdir(parents=True, exist_ok=True)
 
-        req_id = str(uuid.uuid4())
-        headers = self._headers(
-            api_key=api_key,
-            resource_id=resource_id,
-            request_id=req_id,
-            return_usage=bool(inputs.get("return_usage", True)),
-        )
-        body = self._submit_body(inputs, voice_id=voice_id, request_id=req_id)
+        req_id = inputs.get("request_id") or str(uuid.uuid4())
+        headers = self._headers(api_key=api_key, resource_id=resource_id, request_id=req_id)
+        body = self._build_body(inputs, voice_id=voice_id, model=model, fmt=fmt, sample_rate=sample_rate)
 
-        submit_response = requests.post(self.SUBMIT_URL, headers=headers, json=body, timeout=(10, 60))
-        submit_data = self._json_or_raise(submit_response)
-        self._raise_for_doubao_error(submit_response.status_code, submit_data)
+        last_error: str | None = None
+        audio_bytes = b""
+        log_id: str | None = None
+        text_words: int | None = None
+        # Per-word timestamps accumulated across stream chunks. The unidirectional
+        # endpoint emits a "sentence" frame with words=[...], possibly multiple
+        # times. The final non-empty sentence holds the complete word list.
+        collected_words: list[dict[str, Any]] = []
+        want_subtitle = bool(inputs.get("enable_subtitle", True))
 
-        task_id = submit_data.get("data", {}).get("task_id")
-        if not task_id:
-            raise RuntimeError("Doubao submit succeeded but did not return data.task_id")
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                resp = requests.post(
+                    self.TTS_URL,
+                    headers=headers,
+                    json=body,
+                    stream=True,
+                    timeout=(10, 120),
+                )
+            except requests.RequestException as exc:
+                last_error = f"network: {self._safe_error(exc)}"
+                if attempt < self.MAX_RETRIES - 1:
+                    time.sleep(1.0 * (2**attempt))
+                    continue
+                raise RuntimeError(last_error)
 
-        query_data = self._poll_query(
-            requests_module=requests,
-            api_key=api_key,
-            resource_id=resource_id,
-            task_id=task_id,
-            return_usage=bool(inputs.get("return_usage", True)),
-            poll_interval=float(inputs.get("poll_interval_seconds", 2.0)),
-            timeout_seconds=int(inputs.get("timeout_seconds", 300)),
-        )
-        data = query_data.get("data", {})
-        audio_url = data.get("audio_url")
-        if not audio_url:
-            raise RuntimeError("Doubao task completed but did not return data.audio_url")
+            log_id = resp.headers.get("X-Tt-Logid") or log_id
 
-        audio_response = requests.get(audio_url, timeout=(10, 120))
-        audio_response.raise_for_status()
-        output_path.write_bytes(audio_response.content)
-        metadata_path.write_text(json.dumps(query_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            if not resp.ok:
+                err_code, err_msg = self._parse_http_error(resp)
+                last_error = f"{err_code}: {err_msg}" if err_code else err_msg
+                if self._is_retryable_http(resp.status_code) and attempt < self.MAX_RETRIES - 1:
+                    time.sleep(1.0 * (2**attempt))
+                    continue
+                raise RuntimeError(last_error)
 
-        audio_duration = self._audio_duration(output_path)
-        usage = data.get("usage")
-        cost = self._cost_from_usage(usage) or self.estimate_cost(inputs)
+            audio_bytes = b""
+            stream_error: tuple[Any, str] | None = None
+            collected_words = []
+            # Each sentence frame carries ONE sentence's word list (not
+            # cumulative). The same sentence may be updated multiple times
+            # across frames as synthesis progresses; when text changes, that
+            # means a new sentence begins — append the completed sentence's
+            # words. Track sentence boundaries with (text, word_count) pairs
+            # so updates to an in-progress sentence replace rather than append.
+            current_sentence_text: str | None = None
+            current_sentence_words: list[dict] = []
+
+            def _flush_sentence() -> None:
+                if current_sentence_words:
+                    collected_words.extend(current_sentence_words)
+
+            for raw_line in resp.iter_lines(decode_unicode=True):
+                if not raw_line:
+                    continue
+                try:
+                    chunk = json.loads(raw_line)
+                except json.JSONDecodeError:
+                    continue
+                code = chunk.get("code")
+                if code is not None and code not in self.API_SUCCESS_CODES:
+                    stream_error = (code, chunk.get("message", "unknown error"))
+                    break
+                data_b64 = chunk.get("data")
+                if data_b64:
+                    try:
+                        audio_bytes += base64.b64decode(data_b64)
+                    except Exception:
+                        stream_error = (code, "invalid base64 audio chunk")
+                        break
+                sentence = chunk.get("sentence")
+                if want_subtitle and isinstance(sentence, dict):
+                    s_text = sentence.get("text", "")
+                    s_words = sentence.get("words")
+                    if isinstance(s_words, list) and s_words:
+                        if s_text != current_sentence_text:
+                            _flush_sentence()
+                            current_sentence_text = s_text
+                            current_sentence_words = list(s_words)
+                        else:
+                            # Same sentence, possibly updated words — replace.
+                            current_sentence_words = list(s_words)
+                usage = chunk.get("usage")
+                if isinstance(usage, dict):
+                    tw = usage.get("text_words")
+                    if isinstance(tw, (int, float)):
+                        text_words = int(tw)
+            # Flush final sentence
+            _flush_sentence()
+
+            if stream_error is not None:
+                err_code, err_msg = stream_error
+                last_error = f"{err_code}: {err_msg}"
+                if str(err_code) == "55000000" and attempt < self.MAX_RETRIES - 1:
+                    time.sleep(1.0 * (2**attempt))
+                    continue
+                raise RuntimeError(last_error)
+
+            if not audio_bytes:
+                last_error = "Doubao stream returned no audio bytes"
+                if attempt < self.MAX_RETRIES - 1:
+                    time.sleep(1.0 * (2**attempt))
+                    continue
+                raise RuntimeError(last_error)
+
+            break  # success
+        else:
+            raise RuntimeError(last_error or "Doubao TTS exhausted retries")
+
+        output_path.write_bytes(audio_bytes)
+        duration_ms = self._duration_ms(output_path, fmt)
+
+        # Write per-word timestamps sidecar: <output_path>.words.json
+        # Shape: [{word, startMs, endMs, confidence}]. Times converted from
+        # seconds (API) to milliseconds (canonical OpenMontage cue unit).
+        words_path: Path | None = None
+        normalized_words: list[dict[str, Any]] = []
+        if want_subtitle and collected_words:
+            normalized_words = [
+                {
+                    "word": str(w.get("word", "")),
+                    "startMs": int(round(float(w.get("startTime", 0)) * 1000)),
+                    "endMs": int(round(float(w.get("endTime", 0)) * 1000)),
+                    "confidence": float(w.get("confidence", 0))
+                    if w.get("confidence") is not None
+                    else None,
+                }
+                for w in collected_words
+                if isinstance(w, dict) and w.get("word")
+            ]
+            words_path = Path(str(output_path) + ".words.json")
+            words_path.write_text(
+                json.dumps(normalized_words, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
 
         return ToolResult(
             success=True,
             data={
                 "provider": self.provider,
-                "model": resource_id,
+                "model": model,
                 "resource_id": resource_id,
+                "speaker": voice_id,
                 "voice_id": voice_id,
                 "format": fmt,
-                "sample_rate": inputs.get("sample_rate", 24000),
+                "sample_rate": sample_rate,
                 "speech_rate": inputs.get("speech_rate", 0),
                 "text_length": len(text),
-                "task_id": task_id,
-                "task_status": data.get("task_status"),
-                "req_text_length": data.get("req_text_length"),
-                "synthesize_text_length": data.get("synthesize_text_length"),
-                "audio_duration_seconds": round(audio_duration, 2) if audio_duration else None,
+                "text_words": text_words,
+                "duration_ms": duration_ms,
+                "audio_duration_seconds": round(duration_ms / 1000.0, 2) if duration_ms else None,
+                "audio_path": str(output_path),
                 "output": str(output_path),
-                "metadata_path": str(metadata_path),
-                "sentences": data.get("sentences", []),
-                "usage": usage,
-                "url_expire_time": data.get("url_expire_time"),
+                "output_path": str(output_path),
+                "words_path": str(words_path) if words_path else None,
+                "word_count": len(normalized_words) if normalized_words else 0,
+                "log_id": log_id,
+                "request_id": req_id,
             },
-            artifacts=[str(output_path), str(metadata_path)],
-            cost_usd=cost,
-            model=resource_id,
+            artifacts=[str(output_path)] + ([str(words_path)] if words_path else []),
+            cost_usd=self.estimate_cost(inputs),
+            model=f"{self.provider}/{model}",
         )
 
-    def _headers(
-        self,
-        *,
-        api_key: str,
-        resource_id: str,
-        request_id: str,
-        return_usage: bool,
-    ) -> dict[str, str]:
-        headers = {
+    # ------------------------------------------------------------------
+    # request body / headers
+    # ------------------------------------------------------------------
+
+    def _headers(self, *, api_key: str, resource_id: str, request_id: str) -> dict[str, str]:
+        return {
             "X-Api-Key": api_key,
             "X-Api-Resource-Id": resource_id,
             "X-Api-Request-Id": request_id,
+            "X-Control-Require-Usage-Tokens-Return": "*",
             "Content-Type": "application/json",
-        }
-        if return_usage:
-            headers["X-Control-Require-Usage-Tokens-Return"] = "true"
-        return headers
-
-    def _submit_body(self, inputs: dict[str, Any], *, voice_id: str, request_id: str) -> dict[str, Any]:
-        audio_params = {
-            "format": inputs.get("format", "mp3"),
-            "sample_rate": inputs.get("sample_rate", 24000),
-            "speech_rate": inputs.get("speech_rate", 0),
-            "enable_timestamp": bool(inputs.get("enable_timestamp", True)),
-        }
-        additions = {
-            "disable_markdown_filter": bool(inputs.get("disable_markdown_filter", False)),
-        }
-        return {
-            "user": {"uid": inputs.get("user_id", "openmontage")},
-            "unique_id": request_id,
-            "req_params": {
-                "text": inputs["text"],
-                "speaker": voice_id,
-                "audio_params": audio_params,
-                "additions": json.dumps(additions, ensure_ascii=False),
-            },
+            "Connection": "keep-alive",
         }
 
-    def _poll_query(
+    def _build_body(
         self,
+        inputs: dict[str, Any],
         *,
-        requests_module: Any,
-        api_key: str,
-        resource_id: str,
-        task_id: str,
-        return_usage: bool,
-        poll_interval: float,
-        timeout_seconds: int,
+        voice_id: str,
+        model: str,
+        fmt: str,
+        sample_rate: int,
     ) -> dict[str, Any]:
-        deadline = time.time() + timeout_seconds
-        while time.time() < deadline:
-            time.sleep(poll_interval)
-            headers = self._headers(
-                api_key=api_key,
-                resource_id=resource_id,
-                request_id=str(uuid.uuid4()),
-                return_usage=return_usage,
+        speech_rate = int(inputs.get("speech_rate", 0) or 0)
+        loudness_rate = int(inputs.get("loudness_rate", 0) or 0)
+        pitch = int(inputs.get("pitch", 0) or 0)
+
+        audio_params: dict[str, Any] = {
+            "format": fmt,
+            "sample_rate": sample_rate,
+        }
+        if speech_rate != 0:
+            audio_params["speech_rate"] = speech_rate
+        if loudness_rate != 0:
+            audio_params["loudness_rate"] = loudness_rate
+        # Per-word timestamps (audio_params.enable_subtitle). Default ON; caller
+        # can opt out by passing enable_subtitle=False. The response carries
+        # sentence.words[] with {word, startTime, endTime, confidence} (seconds).
+        if inputs.get("enable_subtitle", True):
+            audio_params["enable_subtitle"] = True
+
+        req_params: dict[str, Any] = {
+            "text": inputs["text"],
+            "speaker": voice_id,
+            "audio_params": audio_params,
+            "model": model,
+        }
+
+        if inputs.get("ssml"):
+            req_params["ssml"] = "1"
+
+        context_texts = inputs.get("context_texts")
+        if isinstance(context_texts, list) and context_texts:
+            req_params["context_texts"] = [str(x) for x in context_texts]
+
+        language = inputs.get("language")
+        if language:
+            req_params["explicit_language"] = str(language)
+
+        explicit_dialect = inputs.get("explicit_dialect")
+        if explicit_dialect:
+            req_params["explicit_dialect"] = str(explicit_dialect)
+
+        if inputs.get("enable_latex_tn"):
+            req_params["enable_latex_tn"] = True
+
+        latex_parser = inputs.get("latex_parser")
+        if latex_parser:
+            req_params["latex_parser"] = str(latex_parser)
+            if latex_parser == "v2":
+                req_params["disable_markdown_filter"] = True
+
+        if inputs.get("aigc_watermark"):
+            req_params["aigc_watermark"] = True
+
+        if inputs.get("disable_markdown_filter"):
+            req_params["disable_markdown_filter"] = True
+        if inputs.get("disable_emoji_filter"):
+            req_params["disable_emoji_filter"] = True
+
+        if pitch != 0:
+            req_params["post_process"] = {"pitch": pitch}
+
+        silence_duration = inputs.get("silence_duration")
+        if isinstance(silence_duration, int):
+            req_params["additions"] = json.dumps(
+                {"silence_duration": silence_duration}, ensure_ascii=False
             )
-            response = requests_module.post(self.QUERY_URL, headers=headers, json={"task_id": task_id}, timeout=(10, 60))
-            query_data = self._json_or_raise(response)
-            self._raise_for_doubao_error(response.status_code, query_data)
-            status = query_data.get("data", {}).get("task_status")
-            if status == 2:
-                return query_data
-            if status == 3:
-                raise RuntimeError(f"Doubao task failed: {query_data.get('message', 'unknown error')}")
-        raise TimeoutError(f"Doubao task did not finish within {timeout_seconds} seconds")
+
+        return {"req_params": req_params}
+
+    # ------------------------------------------------------------------
+    # helpers
+    # ------------------------------------------------------------------
+
+    def _resolve_api_key(self) -> str | None:
+        for env_name in (self.PRIMARY_API_KEY_ENV, self.LEGACY_API_KEY_ENV):
+            val = os.environ.get(env_name)
+            if val:
+                return val.strip()
+        for env_file in (Path(".env"), Path.home() / ".volcengine.env"):
+            val = self._read_env_file(env_file, self.PRIMARY_API_KEY_ENV) or self._read_env_file(
+                env_file, self.LEGACY_API_KEY_ENV
+            )
+            if val:
+                return val
+        return None
 
     @staticmethod
-    def _json_or_raise(response: Any) -> dict[str, Any]:
+    def _read_env_file(path: Path, key: str) -> str | None:
         try:
-            return response.json()
-        except ValueError as exc:
-            raise RuntimeError(f"Non-JSON response from Doubao API: HTTP {response.status_code}") from exc
-
-    def _raise_for_doubao_error(self, http_status: int, payload: dict[str, Any]) -> None:
-        code = payload.get("code")
-        if http_status < 400 and code == 20000000:
-            return
-        message = payload.get("message", "unknown error")
-        hint = self._diagnostic_hint(message)
-        raise RuntimeError(f"HTTP {http_status}, code {code}: {message}{hint}")
-
-    @staticmethod
-    def _diagnostic_hint(message: str) -> str:
-        lowered = message.lower()
-        if "load grant" in lowered or "requested grant not found" in lowered:
-            return " (check DOUBAO_SPEECH_API_KEY and use the new-console X-Api-Key flow)"
-        if "speaker permission denied" in lowered or "access denied" in lowered:
-            return " (check voice_id/DOUBAO_SPEECH_VOICE_TYPE and voice authorization)"
-        if "quota exceeded" in lowered:
-            return " (check quota, concurrency, or remaining character package)"
-        if "unsupported additions explicit language" in lowered:
-            return " (do not pass additions.explicit_language for this endpoint)"
-        return ""
+            if not path.is_file():
+                return None
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("export "):
+                    line = line[len("export "):].strip()
+                if "=" not in line:
+                    continue
+                k, _, v = line.partition("=")
+                if k.strip() != key:
+                    continue
+                v = v.strip().strip('"').strip("'")
+                if v:
+                    return v
+        except Exception:
+            return None
+        return None
 
     @staticmethod
-    def _safe_error(exc: Exception) -> str:
-        # Avoid ever echoing request headers or secrets in user-visible errors.
-        return str(exc).replace(os.environ.get("DOUBAO_SPEECH_API_KEY", ""), "[redacted]")
+    def _parse_http_error(resp: Any) -> tuple[Any, str]:
+        try:
+            payload = resp.json()
+            return payload.get("code"), payload.get("message", "unknown error")
+        except Exception:
+            snippet = (resp.text or "")[:200]
+            return None, f"HTTP {resp.status_code}: {snippet}"
+
+    @staticmethod
+    def _is_retryable_http(status: int) -> bool:
+        return status in {429, 500, 502, 503, 504}
+
+    @staticmethod
+    def _safe_error(exc: Any) -> str:
+        msg = str(exc)
+        for env in ("VOLC_SPEECH_API_KEY", "DOUBAO_SPEECH_API_KEY"):
+            val = os.environ.get(env)
+            if val:
+                msg = msg.replace(val, "[redacted]")
+        return msg
 
     @staticmethod
     def _extension_for_format(fmt: str) -> str:
@@ -399,22 +666,27 @@ class DoubaoTTS(BaseTool):
             return "ogg"
         if fmt == "pcm":
             return "pcm"
+        if fmt == "wav":
+            return "wav"
         return "mp3"
 
     @staticmethod
-    def _audio_duration(path: Path) -> float | None:
+    def _duration_ms(path: Path, fmt: str) -> int | None:
+        if fmt == "mp3":
+            try:
+                from mutagen.mp3 import MP3
+
+                mp3 = MP3(str(path))
+                if mp3.info and mp3.info.length:
+                    return int(mp3.info.length * 1000)
+            except Exception:
+                pass
         try:
             from tools.analysis.audio_probe import probe_duration
 
-            return probe_duration(path)
+            seconds = probe_duration(path)
+            if seconds:
+                return int(seconds * 1000)
         except Exception:
             return None
-
-    @staticmethod
-    def _cost_from_usage(usage: Any) -> float | None:
-        if not isinstance(usage, dict):
-            return None
-        text_words = usage.get("text_words")
-        if not isinstance(text_words, (int, float)):
-            return None
-        return round(float(text_words) * 0.000015, 4)
+        return None

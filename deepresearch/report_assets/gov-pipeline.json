@@ -1,0 +1,17 @@
+{
+  "title": "gpt-image-2",
+  "prompt": "Primary request: Technical infographic for a software engineering research report. Dark tech glassmorphism UI style on a deep navy/black (#030712) background with subtle dot grid pattern. Title at top center: 'Quality Governance Pipeline · 质量治理管线' in clean white bold sans-serif. Four phase cards stacked vertically, connected by a glowing cyan-to-purple gradient dashed vertical spine line with small diamond chevron arrows between phases. Left edge of each card has a thick colored accent stripe.\n\nPHASE 1 · PRE-FLIGHT: orange (#f59e0b) glow border, shield-with-checkmark icon. Bold title 'Pre-compose 验证关卡'. Gray subtext '渲染前验证 · 计划质量达标才进入昂贵渲染通道'. Three inner glass cards in a row: 'Delivery Promise motion-led 判据检查', 'Slideshow Risk 评分 6维:重复/装饰/动感/意图', 'Renderer 可用性 Remotion/HyperFrames/FFmpeg'. To the RIGHT of this phase card: a red rounded pill badge with glow reading 'FAIL? → BLOCK RENDER', connected by a short dashed red arrow pointing into the card.\n\nPHASE 2 · RENDER: bright sky-blue (#38bdf8) glow border, circular play-triangle icon. Bold title '合成渲染'. Gray subtext '按锁定 runtime 路由到合成引擎 (并行三选一)'. Three inner cards in a row: 'Remotion React+Spring物理动画', 'HyperFrames HTML/CSS/GSAP动态排版', 'FFmpeg 纯视频编码/拼接/字幕烧录' (each with a small emblem: atom, lightning bolt, film strip).\n\nPHASE 3 · POST-FLIGHT: bright green (#22c55e) glow border, magnifying-glass icon. Bold title 'Post-render 自我审查'. Gray subtext '渲染后验证 · 确保绝不向用户展示垃圾输出'. Five inner cards arranged as three on top row, two centered on bottom row: row1 'ffprobe 技术探测 分辨率/帧率/音频/编解码', '4位置帧采样 10%/35%/65%/90%黑帧检查', '音频级别分析 静音/削波检测'; row2 '字幕存在性检查', '转录文本对比 (防TTS标点泄漏)'. To the RIGHT of this card: a red rounded pill badge 'FAIL? → REJECT OUTPUT' connected by dashed red arrow.\n\nPHASE 4 · AUDIT & BUDGET: purple (#818cf8) glow border, checklist-on-clipboard icon. Bold title '决策审计与预算治理'. Gray subtext '成本追踪 + 决策记录 · 完整审计链 · 全程可追溯'. Three inner cards in a row: 'decision_log.json 累积provider选择+7维评分+替代方案' (monospace filename), 'Cost Tracking 估算→预留→对账→封顶', 'Budget Modes observe·warn·cap'.\n\nBottom footer text, small muted gray: 'Default: $0.50 per-action threshold · $10 total budget cap · all decisions auditable'. Style: flat vector infographic aesthetic, glass morphism cards (rounded rectangles with alpha fills 8-12% opacity), soft outer glow matching each phase color, modern sans-serif typography, generous spacing, high contrast, NO photographs, NO 3D renders, NO photorealism, centered balanced composition, landscape 16:9 aspect ratio, text must render EXACTLY and legibly — every label must be crisp and readable.",
+  "model": "gpt-image-2",
+  "base_url": "https://api.ofox.io/v1",
+  "size": "2048x1152",
+  "quality": "high",
+  "background": null,
+  "output_format": "webp",
+  "n": 1,
+  "image_path": "/Users/eriklee/code/aigc/OpenMontage/report_assets/gov-pipeline.webp",
+  "downscale_path": null,
+  "downscale_max_dim": null,
+  "reference_images": [],
+  "created_at": "2026-06-28T12:34:37",
+  "dry_run": false
+}

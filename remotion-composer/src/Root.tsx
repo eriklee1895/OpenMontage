@@ -16,6 +16,10 @@ import { ProductReveal, ProductRevealProps } from "./components/ProductReveal";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
 import { CollageBurst, CollageBurstProps } from "./CollageBurst";
 import { LyricOverlay, LyricOverlayProps } from "./LyricOverlay";
+import { NioComposition } from "./NioComposition";
+import { BeijingComposition } from "./BeijingComposition";
+import { EpicQinMain } from "./epic-qin/EpicQinMain";
+import { EpicQinMainV2 } from "./epic-qin-v2/EpicQinMainV2";
 
 // ---------------------------------------------------------------------------
 // Theme System — prevents every video from looking like dark fintech
@@ -103,6 +107,22 @@ export const THEMES: Record<string, ThemeConfig> = {
     captionHighlightColor: "#FFB347",
     captionBackgroundColor: "rgba(10, 10, 26, 0.8)",
   },
+  "dark-gold-cjk": {
+    primaryColor: "#00B0FF",
+    accentColor: "#D4AF37",
+    backgroundColor: "#0A0A0C",
+    surfaceColor: "#141418",
+    textColor: "#F5E6C8",
+    mutedTextColor: "#8A7D5E",
+    headingFont: '"Source Han Serif SC", "Songti SC", "STSong", serif',
+    bodyFont: '"Source Han Sans SC", "PingFang SC", sans-serif',
+    monoFont: '"JetBrains Mono", "SF Mono", monospace',
+    chartColors: ["#00B0FF", "#D4AF37", "#C8102E", "#00A86B", "#F5E6C8", "#404040"],
+    springConfig: { damping: 14, stiffness: 90, mass: 1 },
+    transitionDuration: 0.4,
+    captionHighlightColor: "#D4AF37",
+    captionBackgroundColor: "rgba(10, 10, 12, 0.75)",
+  },
 };
 
 // Default theme when none is specified — uses the existing dark style for backwards compatibility
@@ -124,12 +144,14 @@ const calculateMetadata: CalculateMetadataFunction<ExplainerProps> = async ({
   props,
 }) => {
   const cuts = props.cuts || [];
+  // Allow fps override via props.fps (number); default to 30 for back-compat
+  const fps = typeof (props as any).fps === "number" ? (props as any).fps : 30;
   if (cuts.length === 0) {
-    return { durationInFrames: 30 * 60 };
+    return { durationInFrames: 30 * 60, fps };
   }
   const lastEnd = Math.max(...cuts.map((c) => c.out_seconds || 0));
   // Add 1 second padding for final fade
-  return { durationInFrames: Math.ceil((lastEnd + 1) * 30) };
+  return { durationInFrames: Math.ceil((lastEnd + 1) * fps), fps };
 };
 
 export const Root: React.FC = () => {
@@ -329,6 +351,42 @@ export const Root: React.FC = () => {
           fadeOutSeconds: 1.5,
           overlay: true,
         } as EndTagProps}
+      />
+      <Composition
+        id="NioQ1Earnings"
+        component={NioComposition}
+        durationInFrames={120 * 30}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{}}
+      />
+      <Composition
+        id="BeijingBirthDecade"
+        component={BeijingComposition}
+        durationInFrames={680 * 30}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{}}
+      />
+      <Composition
+        id="EpicQin"
+        component={EpicQinMain}
+        durationInFrames={300 * 30}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{}}
+      />
+      <Composition
+        id="EpicQinV2"
+        component={EpicQinMainV2}
+        durationInFrames={300 * 30}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{}}
       />
     </>
   );

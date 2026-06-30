@@ -15,6 +15,7 @@ import {
 import { CinematicRendererProps, CinematicTone, CinematicVideoScene } from "./cinematic/types";
 import { CaptionOverlay } from "./components/CaptionOverlay";
 import { resolveAsset } from "./lib/resolveAsset";
+import { ChineseSubtitle } from "./components/ChineseSubtitle";
 
 const FPS = 30;
 
@@ -463,6 +464,7 @@ export const CinematicRenderer: React.FC<CinematicRendererProps> = ({
   soundtrack,
   music,
   captions,
+  subtitleCaptions,
 }) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "#000000" }}>
@@ -513,8 +515,10 @@ export const CinematicRenderer: React.FC<CinematicRendererProps> = ({
           )}
         </Sequence>
       ))}
-      {/* Layer 4: TikTok-style captions */}
-      {captions?.words ? (
+      {/* Layer 4: Captions — Chinese pill OR English word-highlight, never both */}
+      {subtitleCaptions && subtitleCaptions.length > 0 ? (
+        <ChineseSubtitle captions={subtitleCaptions} />
+      ) : captions?.words ? (
         <CaptionOverlay
           words={captions.words}
           wordsPerPage={captions.wordsPerPage ?? 5}

@@ -1,0 +1,19 @@
+{
+  "prompt": "一张高端科技风格的信息图，展示8阶段AI视频生产管线流程。深色 navy/black 背景，带有 subtle grid。布局：8个编号圆角矩形卡片，分两行排列，每行4个，卡片之间用发光青色箭头连接，流向从左到右、上行结束接下行继续。每个卡片包含编号和中文阶段名称，文字清晰可读：① Research 调研，② Proposal 提案（带橙色小徽章标注“人类审批”），③ Script 脚本，④ Scene Plan 场景规划，⑤ Assets 资产生成，⑥ Edit 编辑，⑦ Compose 合成，⑧ Publish 发布。卡片采用玻璃拟态风格，蓝紫渐变高光。顶部标题：Full Production Pipeline · 完整生产管线。底部小字：Each stage: Prepare → Execute → Self-Review → Checkpoint → (Human Approval if required) → Proceed。整体未来感、简洁、高对比、易读。",
+  "model": "doubao-seedream-5-0-260128",
+  "size": "2560x1440",
+  "output_format": "png",
+  "watermark": false,
+  "web_search": false,
+  "optimize_prompt": null,
+  "reference_images": [],
+  "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "image_path": "/Users/eriklee/code/aigc/OpenMontage/report_assets/pipeline-flow-new.webp",
+  "created_at": "2026-06-27T22:06:25",
+  "dry_run": false,
+  "usage": {
+    "generated_images": 1,
+    "output_tokens": 14400,
+    "total_tokens": 14400
+  }
+}

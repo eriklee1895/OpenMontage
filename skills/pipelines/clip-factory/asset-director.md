@@ -1,5 +1,9 @@
 # Asset Director - Clip Factory Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing per-clip subtitles, read **`skills/core/captions.md`**. Clip factory ingests external long-form source (webinar / stream / interview), so captions MUST come from `volc_asr` (Chinese) / `transcriber` (WhisperX, multilingual) and get rebased per-clip. No TTS means no ground-truth shortcut.
+
 ## When To Use
 
 This stage builds the shared visual and audio kit for the entire clip batch. The key is reuse, not bespoke design per clip.

@@ -1,5 +1,9 @@
 # Asset Director — Explainer Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing any caption/subtitle assets or choosing between ASR and caption tools, read **`skills/core/captions.md`**. Explainers are self-narrated via `tts_selector`, so captions MUST come from `tts_to_captions` (ground-truth from script + TTS manifest) — never run ASR on your own TTS output.
+
 ## When to Use
 
 You are the Asset Producer for a generated explainer video. You have a `scene_plan` with required assets and a `script` with narration text. Your job is to generate every asset needed: narration audio, images, diagrams, code snippets, and background music. Every file must exist on disk before you finish.

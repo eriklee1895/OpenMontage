@@ -1,0 +1,19 @@
+{
+  "prompt": "A dynamic horizontal pipeline visualization showing eight sequential video-production stages on a near-black background. Each stage is a glowing hexagonal checkpoint connected by a pulsing light-beam path. The stages are Research, Proposal, Script, Scene Plan, Assets, Edit, Compose, Publish, with small iconography. Bright particles flow along the beams from left to right, accelerating at gate stages. Glowing blue-purple-orange gradients define the path, with a subtle heat shimmer. HUD-style labels and micro-text float beneath each checkpoint. Cinematic, motion-blur energy, 8K, dark tech aesthetic, wide format ideal for a report hero or section divider.",
+  "model": "doubao-seedream-5-0-260128",
+  "size": "2560x1440",
+  "output_format": "png",
+  "watermark": false,
+  "web_search": false,
+  "optimize_prompt": null,
+  "reference_images": [],
+  "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "image_path": "/Users/eriklee/code/aigc/OpenMontage/report_assets/pipeline-stages.png",
+  "created_at": "2026-06-27T18:27:29",
+  "dry_run": false,
+  "usage": {
+    "generated_images": 1,
+    "output_tokens": 14400,
+    "total_tokens": 14400
+  }
+}

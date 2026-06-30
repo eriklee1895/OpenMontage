@@ -1,5 +1,9 @@
 # Asset Director - Character Animation Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Before producing any caption/subtitle assets, read **`skills/core/captions.md`**. Character animation dialogue is self-TTS-driven via `tts_selector` (when a narrator/dialogue is present), so captions MUST come from `tts_to_captions` rather than ASR.
+
 ## Goal
 
 Produce `asset_manifest` with character parts, backgrounds, props, audio, music,

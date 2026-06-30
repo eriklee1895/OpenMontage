@@ -1,0 +1,2394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenMontage 深度技术研究报告</title>
+<link rel="icon" type="image/svg+xml" href="report_assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Inter+Tight:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e17;
+  --bg-card: #111827;
+  --bg-nav: #0c101a;
+  --text: #c9d1d9;
+  --text-muted: #8b949e;
+  --accent: #58a6ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --green: #3fb950;
+  --red: #f85149;
+  --border: #1e293b;
+  --code-bg: #0f1724;
+  --inline-code: #e2e8f0;
+  --heading: #f0f6fc;
+  --gradient: linear-gradient(135deg, #58a6ff 0%, #7c3aed 100%);
+  --gradient-warm: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+  --gradient-green: linear-gradient(135deg, #3fb950 0%, #58a6ff 100%);
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --radius: 10px;
+  --nav-width: 280px;
+  --max-content: 960px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+
+body {
+  font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background:var(--bg); color:var(--text); line-height:1.75;
+  font-size: 15px;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv02","cv03","cv04","cv11","ss01","ss03";
+  font-variant-ligatures: contextual common-ligatures;
+  display:flex; min-height:100vh;
+  /* subtle bg pattern */
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(88,166,255,.03) 0%, transparent 70%),
+    radial-gradient(ellipse at 80% 20%, rgba(124,58,237,.03) 0%, transparent 70%);
+}
+
+/* ═══ PROGRESS BAR ═══ */
+#progress-bar {
+  position:fixed; top:0; left:0; height:3px;
+  background:var(--gradient); z-index:9999;
+  width:0%; transition: width .1s linear;
+}
+
+/* ═══ BACK TO TOP ═══ */
+#back-to-top {
+  position:fixed; bottom:28px; right:28px; z-index:999;
+  width:44px; height:44px; border-radius:50%;
+  background:var(--bg-card); border:1px solid var(--border);
+  color:var(--accent); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; visibility:hidden; transition: all .3s;
+  box-shadow:0 4px 16px rgba(0,0,0,.5);
+}
+#back-to-top.visible { opacity:1; visibility:visible; }
+#back-to-top:hover { background:var(--accent); color:#fff; }
+
+/* ═══ GLOBAL SCROLLBAR ═══ */
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(88,166,255,.25) transparent;
+}
+
+/* WebKit (Chrome / Safari / Edge) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--accent2) 0%, var(--accent) 100%);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  min-height: 40px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent2) 100%);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ═══ SIDEBAR ═══ */
+.sidebar {
+  position:fixed; top:0; left:0; width:var(--nav-width);
+  height:100vh; background:rgba(12,16,26,.95);
+  backdrop-filter:blur(12px); border-right:1px solid var(--border);
+  overflow-y:auto; z-index:100; padding:24px 0;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: rgba(12,16,26,.6);
+  border-radius: 0;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(124,58,237,.35) 0%, rgba(88,166,255,.35) 100%);
+  border-radius: 4px;
+  border: none;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(124,58,237,.6) 0%, rgba(88,166,255,.6) 100%);
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-header { padding:0 20px 20px; border-bottom:1px solid var(--border); margin-bottom:12px; }
+.sidebar-header .logo {
+  margin-bottom:4px;
+  display:flex;
+  align-items:center;
+}
+.sidebar-header .logo svg {
+  width:auto;
+  height:30px;
+  display:block;
+}
+.sidebar-header .subtitle { font-size:11px; color:var(--text-muted); }
+.nav-tree { list-style:none; padding:0 12px; }
+.nav-tree li a {
+  display:flex; align-items:center; gap:8px; padding:7px 12px;
+  color:var(--text-muted); text-decoration:none; font-size:13px;
+  border-radius:6px; transition:all .2s; position:relative;
+}
+.nav-tree li a .nav-dot {
+  width:6px; height:6px; border-radius:50%; background:var(--border);
+  transition:all .3s; flex-shrink:0;
+}
+.nav-tree li a:hover { color:var(--text); background:rgba(88,166,255,.06); }
+.nav-tree li a.active { color:var(--accent); background:rgba(88,166,255,.08); }
+.nav-tree li a.active .nav-dot { background:var(--accent); box-shadow:0 0 8px rgba(88,166,255,.5); }
+.nav-tree .nav-section {
+  font-size:10px; text-transform:uppercase; letter-spacing:1px;
+  color:var(--accent2); padding:18px 12px 6px; font-weight:700;
+  display:flex; align-items:center; gap:6px;
+}
+.nav-tree .nav-section svg { opacity:.7; }
+
+/* ═══ MAIN ═══ */
+.main { margin-left:var(--nav-width); flex:1; max-width:var(--max-content); padding:60px 72px 140px; }
+
+/* ═══ HERO ═══ */
+.hero { margin-bottom:64px; padding:52px 0 36px; border-bottom:1px solid var(--border); position:relative; }
+.hero::after {
+  content:''; position:absolute; bottom:-1px; left:0;
+  width:60px; height:2px; background:var(--gradient); border-radius:1px;
+}
+.hero .badge {
+  display:inline-flex; align-items:center; gap:6px; padding:5px 14px;
+  border-radius:20px; font-size:11px; font-weight:600; letter-spacing:.6px;
+  background:rgba(88,166,255,.1); color:var(--accent); margin-bottom:18px;
+  border:1px solid rgba(88,166,255,.15);
+}
+.hero .badge svg { animation: pulse-dot 2s ease-in-out infinite; }
+@keyframes pulse-dot {
+  0%,100% { opacity:1; } 50% { opacity:.4; }
+}
+.hero h1 {
+  font-size:44px; font-weight:800; letter-spacing:-1.5px; line-height:1.15;
+  color:var(--heading); margin-bottom:14px;
+}
+.hero h1 span { background:var(--gradient); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.hero .meta { font-size:14px; color:var(--text-muted); line-height:1.8; }
+
+/* ═══ SECTION ICON HEADERS ═══ */
+.section-icon-header {
+  display:flex; align-items:flex-start; gap:14px; margin-bottom:20px;
+}
+.section-icon-header .icon-box {
+  width:42px; height:42px; border-radius:10px; display:flex; align-items:center;
+  justify-content:center; flex-shrink:0;
+  margin-top: 4px;
+}
+.section-icon-header .icon-box.blue { background:rgba(88,166,255,.1); color:var(--accent); }
+.section-icon-header .icon-box.purple { background:rgba(124,58,237,.1); color:var(--accent2); }
+.section-icon-header .icon-box.amber { background:rgba(245,158,11,.1); color:var(--accent3); }
+.section-icon-header .icon-box.green { background:rgba(63,185,80,.1); color:var(--green); }
+
+/* ═══ STAT CARDS ═══ */
+.stat-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:16px; margin:28px 0; }
+.stat-card {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);
+  padding:24px 20px; text-align:center; transition: all .3s; position:relative; overflow:hidden;
+}
+.stat-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:var(--gradient); opacity:0; transition:opacity .3s;
+}
+.stat-card:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:var(--shadow); }
+.stat-card:hover::before { opacity:1; }
+.stat-card .num {
+  font-size:40px; font-weight:800; letter-spacing:-1px;
+  background:var(--gradient); -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  font-variant-numeric:tabular-nums;
+}
+.stat-card .label { font-size:13px; color:var(--text-muted); margin-top:6px; }
+.stat-card .icon-row { margin-bottom:8px; }
+
+/* ═══ SECTIONS ═══ */
+section { margin-bottom:72px; }
+h1, h2, h3, h4 {
+  font-family: "Inter Tight", "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--heading);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+h2 {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+h2.underline { padding-bottom:14px; border-bottom:1px solid var(--border); }
+h3 {
+  font-size: 21px;
+  font-weight: 600;
+  margin: 36px 0 14px;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+h4 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--heading);
+  margin: 22px 0 10px;
+  letter-spacing: 0;
+}
+p { margin-bottom: 14px; line-height: 1.75; color: var(--text); }
+strong { color: var(--heading); font-weight: 600; }
+
+/* ═══ CODE ═══ */
+pre {
+  background:var(--code-bg); border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px 22px; overflow-x:auto; font-size:13px; line-height:1.6;
+  margin:18px 0; position:relative;
+  transition:border-color .3s;
+}
+pre:hover { border-color:rgba(88,166,255,.2); }
+pre::-webkit-scrollbar { height:5px; }
+pre::-webkit-scrollbar-track { background:rgba(15,23,36,.6); border-radius:0 0 var(--radius) var(--radius); }
+pre::-webkit-scrollbar-thumb { background:rgba(88,166,255,.2); border-radius:4px; }
+pre::-webkit-scrollbar-thumb:hover { background:rgba(88,166,255,.4); }
+pre::before {
+  content:''; position:absolute; top:0; left:20px; right:20px;
+  height:1px; background:linear-gradient(90deg, transparent, rgba(88,166,255,.15), transparent);
+}
+code { font-family:"JetBrains Mono","SF Mono","Fira Code","Cascadia Code",monospace; font-size:13px; font-feature-settings: "liga" 1, "calt" 1; -webkit-font-smoothing: antialiased; }
+:not(pre)>code {
+  background:var(--code-bg); padding:2px 7px; border-radius:4px;
+  color:var(--inline-code); font-size:13px; border:1px solid var(--border);
+}
+.code-lang {
+  position:absolute; top:8px; right:14px; font-size:10px;
+  color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px;
+  font-family:system-ui; pointer-events:none;
+}
+
+/* ═══ TABLES ═══ */
+.table-wrap { overflow-x:auto; margin:22px 0; }
+table {
+  width:100%; border-collapse:collapse; font-size:14px;
+  border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;
+}
+th {
+  text-align:left; padding:11px 15px; font-weight:600; font-size:11px;
+  text-transform:uppercase; letter-spacing:.6px; color:var(--accent);
+  border-bottom:2px solid var(--border); background:var(--bg-card);
+}
+td { padding:11px 15px; border-bottom:1px solid var(--border); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:rgba(88,166,255,.02); }
+
+/* ═══ CALLOUTS ═══ */
+.callout {
+  border-left:3px solid var(--accent); background:rgba(88,166,255,.04);
+  padding:18px 22px; border-radius:0 var(--radius) var(--radius) 0;
+  margin:22px 0; position:relative;
+}
+.callout::before {
+  content:''; position:absolute; left:-1px; top:0; bottom:0; width:1px;
+  background:var(--accent); opacity:.3;
+}
+.callout.warn { border-left-color:var(--accent3); background:rgba(245,158,11,.04); }
+.callout.good { border-left-color:var(--green); background:rgba(63,185,80,.04); }
+.callout.bad  { border-left-color:var(--red); background:rgba(248,81,73,.04); }
+.callout > strong:first-child { display:block; margin-bottom:8px; font-size:15px; font-weight:700; color:var(--heading); }
+.callout strong { display:inline; font-weight:600; color:var(--heading); }
+
+/* ═══ TAGS ═══ */
+.tag {
+  display:inline-flex; align-items:center; gap:4px; padding:2px 9px;
+  border-radius:4px; font-size:11px; font-weight:600; letter-spacing:.3px; margin-right:4px;
+}
+.tag.api   { background:rgba(88,166,255,.12); color:var(--accent); }
+.tag.local { background:rgba(63,185,80,.12);  color:var(--green); }
+.tag.gpu   { background:rgba(124,58,237,.12);  color:var(--accent2); }
+.tag.beta  { background:rgba(245,158,11,.12);  color:var(--accent3); }
+.tag.miss  { background:rgba(248,81,73,.08);   color:var(--red); }
+
+/* ═══ PIPELINE DIAGRAM ═══ */
+.pipeline-wrap { margin:28px 0; overflow-x:auto; }
+.pipeline-diagram {
+  display:flex; flex-wrap:nowrap; gap:10px;
+  align-items:center; min-width:max-content; padding:8px 0;
+}
+.pipeline-step {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);
+  padding:13px 20px; font-size:13px; font-weight:600; white-space:nowrap;
+  transition:all .3s; text-align:center;
+}
+.pipeline-step:hover { border-color:var(--accent); transform:translateY(-1px); box-shadow:var(--shadow); }
+.pipeline-step.gate {
+  border-style:dashed; border-color:var(--accent3); background:rgba(245,158,11,.05);
+  font-size:12px; color:var(--accent3);
+}
+.pipeline-arrow { color:var(--accent); font-size:18px; font-weight:700; flex-shrink:0; opacity:.6; }
+
+/* ═══ WEIGHT TABLE (with inline bars) ═══ */
+.weight-table td:nth-child(2) { padding:0; width:18%; }
+.w-bar { position:relative; display:block; padding:10px 12px; }
+.w-bar i {
+  position:absolute; left:0; top:0; bottom:0;
+  background:linear-gradient(90deg, rgba(56,189,248,.28), rgba(129,140,248,.12));
+  border-radius:6px 0 0 6px;
+  display:block;
+  transition: width .8s cubic-bezier(.2,.7,.2,1);
+}
+.w-bar b {
+  position:relative; z-index:1;
+  font-family:"JetBrains Mono","SF Mono",monospace;
+  font-size:12px; font-weight:600; color:var(--accent);
+  font-style:normal;
+}
+
+/* ═══ ARCHITECTURE LAYERS ═══ */
+.arch-layers { display:flex; flex-direction:column; gap:16px; margin:28px 0; }
+.arch-layer {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);
+  padding:22px 26px; display:flex; gap:20px; align-items:flex-start; transition:all .3s;
+}
+.arch-layer:hover { border-color:rgba(88,166,255,.25); }
+.arch-layer .layer-num {
+  width:44px; height:44px; border-radius:50%; display:flex; align-items:center;
+  justify-content:center; font-weight:800; font-size:18px; flex-shrink:0;
+}
+.arch-layer .layer-num.l1 { background:rgba(88,166,255,.12); color:var(--accent); }
+.arch-layer .layer-num.l2 { background:rgba(124,58,237,.12); color:var(--accent2); }
+.arch-layer .layer-num.l3 { background:rgba(59,130,246,.12); color:#60a5fa; }
+.arch-layer .layer-content h4 { margin:0 0 4px; color:var(--heading); }
+.arch-layer .layer-content p { margin:0; font-size:14px; color:var(--text-muted); }
+.arch-layer .layer-path { font-size:12px; color:var(--accent); font-family:monospace; margin-top:4px; }
+
+/* ═══ ANIMATED DIVIDER ═══ */
+.animated-divider {
+  height:1px; background:linear-gradient(90deg, transparent, rgba(88,166,255,.2), transparent);
+  margin:48px 0; position:relative;
+}
+
+/* ═══ RESPONSIVE ═══ */
+@media (max-width:900px) {
+  .sidebar { display:none; }
+  .main { margin-left:0; padding:28px 22px 80px; }
+  .hero h1 { font-size:28px; }
+  .stat-grid { grid-template-columns:repeat(2,1fr); }
+  .pipeline-diagram { flex-wrap:wrap; }
+}
+
+
+
+/* ═══ ENHANCED THEME OVERRIDES ═══ */
+:root {
+  --bg: #030712;
+  --bg-card: rgba(11, 18, 32, 0.78);
+  --bg-nav: rgba(6, 10, 18, 0.92);
+  --text: #d1d5db;
+  --text-muted: #9ca3af;
+  --heading: #f8fafc;
+  --accent: #38bdf8;
+  --accent2: #818cf8;
+  --accent3: #f97316;
+  --green: #22c55e;
+  --red: #ef4444;
+  --border: rgba(255, 255, 255, 0.06);
+  --code-bg: rgba(6, 10, 18, 0.85);
+  --inline-code: #e2e8f0;
+  --radius: 14px;
+  --max-content: 1280px;
+  --nav-width: 280px;
+}
+
+/* Light mode variables */
+body.light-mode {
+  --bg: #f8fafc;
+  --bg-card: rgba(255, 255, 255, 0.85);
+  --bg-nav: rgba(248, 250, 252, 0.95);
+  --text: #334155;
+  --text-muted: #64748b;
+  --heading: #0f172a;
+  --border: rgba(15, 23, 42, 0.08);
+  --code-bg: rgba(241, 245, 249, 0.95);
+}
+
+body {
+  display: block;
+  font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.75;
+  font-size: 15px;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv02","cv03","cv04","cv11","ss01","ss03";
+  font-variant-ligatures: contextual common-ligatures;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 100%, rgba(129, 140, 248, 0.08) 0%, transparent 50%);
+  background-attachment: fixed;
+  transition: background 0.4s ease, color 0.4s ease;
+}
+
+/* Noise overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ═══ HERO REDESIGN ═══ */
+.hero {
+  position: relative;
+  min-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 80px 0 60px;
+  margin-bottom: 64px;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(135deg, rgba(3, 7, 18, 0.92) 0%, rgba(3, 7, 18, 0.65) 50%, rgba(3, 7, 18, 0.85) 100%),
+              url('report_assets/hero-cover.webp');
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.05);
+  animation: hero-kenburns 30s ease-in-out infinite alternate;
+}
+
+@keyframes hero-kenburns {
+  0% { transform: scale(1.05) translate(0, 0); }
+  100% { transform: scale(1.12) translate(-1%, -1%); }
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 120px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  z-index: 2;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+}
+
+.hero .badge {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  color: var(--accent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.hero h1 {
+  font-size: clamp(36px, 5.5vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-bottom: 20px;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+}
+
+.hero h1 span {
+  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #f97316 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  display: inline-block;
+  padding-bottom: 0.08em;
+}
+
+.hero .meta {
+  font-size: 15px;
+  color: var(--text-muted);
+  line-height: 1.9;
+  max-width: 640px;
+}
+
+.hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(129, 140, 248, 0.08));
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: #e0f2fe;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.25s ease;
+}
+
+.hero-chip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(129, 140, 248, 0.12));
+}
+
+.hero-chip svg {
+  width: 14px;
+  height: 14px;
+  color: #38bdf8;
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.5));
+}
+
+/* Floating orbs */
+.hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.4;
+  z-index: 0;
+  animation: orb-float 8s ease-in-out infinite;
+}
+.hero-orb.orb-1 { width: 300px; height: 300px; background: var(--accent); top: 10%; right: 5%; animation-delay: 0s; }
+.hero-orb.orb-2 { width: 200px; height: 200px; background: var(--accent2); bottom: 20%; right: 20%; animation-delay: -3s; }
+.hero-orb.orb-3 { width: 150px; height: 150px; background: var(--accent3); top: 40%; right: 30%; animation-delay: -5s; }
+
+@keyframes orb-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-20px) scale(1.05); }
+}
+
+/* ═══ GLASSMORPHISM CARDS ═══ */
+.stat-card, .arch-layer, .callout, pre {
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+}
+
+.stat-card {
+  border-radius: var(--radius);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+
+.stat-card::before {
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  opacity: 1;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(56, 189, 248, 0.3);
+  box-shadow: 0 12px 40px rgba(56, 189, 248, 0.12);
+}
+
+/* ═══ SECTION ENHANCEMENTS ═══ */
+section {
+  margin-bottom: 96px;
+}
+
+h2 {
+  font-family: "Inter Tight", "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+h3 {
+  font-family: "Inter Tight", "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(18px, 2.2vw, 22px);
+  font-weight: 600;
+  margin-top: 40px;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+/* ═══ CODE BLOCKS ═══ */
+pre {
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding-top: 42px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+}
+
+.code-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.code-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.code-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.code-dots span:nth-child(1) { background: #ff5f57; }
+.code-dots span:nth-child(2) { background: #febc2e; }
+.code-dots span:nth-child(3) { background: #28c840; }
+
+.code-lang {
+  position: static;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.code-copy {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.code-copy:hover {
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+/* Syntax highlighting (Prism tokens — One Dark inspired, palette-matched) */
+code[class*="language-"], pre[class*="language-"] {
+  color: #e6edf3;
+  background: transparent;
+  text-shadow: none;
+  font-family: "JetBrains Mono","SF Mono","Fira Code","Cascadia Code",monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  tab-size: 2;
+  hyphens: none;
+  white-space: pre;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "liga" 1, "calt" 1;
+}
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: #5c6b82; font-style: italic; }
+.token.punctuation { color: #8b98ad; }
+.token.property, .token.tag, .token.boolean, .token.constant, .token.symbol, .token.deleted, .token.selector, .token.attr-name, .token.char, .token.builtin, .token.inserted { color: #f97316; }
+.token.number, .token.atrule, .token.attr-value, .token.regex, .token.important, .token.variable { color: #fbbf24; }
+.token.string, .token.url { color: #a5d6ff; }
+.token.keyword, .token.operator, .token.entity { color: #c678dd; }
+.token.function { color: #38bdf8; }
+.token.class-name { color: #facc15; }
+.token.decorator, .token.decorator .token.punctuation { color: #f472b6; }
+.token.important, .token.bold { font-weight: 700; }
+.token.italic { font-style: italic; }
+.token.directive-hash, .token.shebang { color: #5c6b82; }
+.language-yaml .token.key, .language-yaml .token.atrule { color: #818cf8; }
+.language-bash .token.function, .language-bash .token.builtin, .language-bash .token.command-name { color: #38bdf8; }
+.language-bash .token.option, .language-bash .token.flag { color: #f97316; }
+.line-numbers .line-numbers-rows { border-right-color: rgba(255,255,255,.06); }
+
+/* ═══ TABLES ═══ */
+table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+}
+
+th {
+  background: rgba(56, 189, 248, 0.08);
+  border-bottom: 2px solid var(--border);
+}
+
+tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+tr:hover td {
+  background: rgba(56, 189, 248, 0.04);
+}
+
+/* ═══ CALLOUTS ═══ */
+.callout {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-left-width: 4px;
+}
+
+/* ═══ IMAGE ASSETS ═══ */
+.section-image {
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  margin: 28px 0;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.section-image img {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: transform 0.6s ease;
+}
+
+.section-image:hover img {
+  transform: scale(1.02);
+}
+
+/* ═══ THEME TOGGLE ═══ */
+#theme-toggle {
+  position: fixed;
+  bottom: 84px;
+  right: 28px;
+  z-index: 999;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+#theme-toggle:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ═══ MOBILE NAV ═══ */
+#mobile-nav-toggle {
+  display: none;
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 200;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 99;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.sidebar-overlay.active {
+  display: block;
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  #mobile-nav-toggle {
+    display: flex;
+  }
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .main {
+    margin-left: 0;
+    padding: 80px 22px 80px;
+  }
+  .hero {
+    min-height: auto;
+    padding: 100px 0 50px;
+  }
+}
+
+/* ═══ SVG ANIMATION HELPERS ═══ */
+.svg-draw-path {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+}
+
+.pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px currentColor); opacity: 0.8; }
+  50% { filter: drop-shadow(0 0 8px currentColor); opacity: 1; }
+}
+
+.flow-particle {
+  fill: var(--accent);
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+
+/* ═══ READING PROGRESS IN SIDEBAR ═══ */
+.nav-tree li a .nav-dot {
+  position: relative;
+  overflow: hidden;
+}
+
+.nav-tree li a .nav-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform 0.3s ease;
+  border-radius: 50%;
+}
+
+.nav-tree li a.active .nav-dot::after {
+  transform: scale(1);
+}
+
+/* ═══ CENTERED LAYOUT ═══ */
+.page-wrapper {
+  width: 100%;
+  max-width: calc(var(--nav-width) + var(--max-content));
+  display: flex;
+  margin: 0 auto;
+  position: relative;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  left: auto;
+  flex-shrink: 0;
+}
+
+.main {
+  margin-left: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .page-wrapper {
+    display: block;
+    max-width: 100%;
+  }
+  .sidebar {
+    position: fixed;
+    display: block;
+  }
+  .main {
+    max-width: 100%;
+  }
+}
+
+/* ═══ PRINT ═══ */
+@media print {
+  .sidebar, #back-to-top, #theme-toggle, #mobile-nav-toggle, .hero-bg, .hero-orb {
+    display: none !important;
+  }
+  .main {
+    margin-left: 0;
+    padding: 20px;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
+
+/* ═══ REDUCED MOTION ═══ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- MOBILE NAV TOGGLE -->
+<button id="mobile-nav-toggle" aria-label="Open navigation">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+</button>
+
+<!-- SIDEBAR OVERLAY -->
+<div class="sidebar-overlay"></div>
+
+<!-- THEME TOGGLE -->
+<button id="theme-toggle" title="Toggle theme" aria-label="Toggle theme">
+  <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+</button>
+
+
+<!-- PROGRESS BAR -->
+<div id="progress-bar"></div>
+
+<!-- BACK TO TOP -->
+<button id="back-to-top" title="Back to top" aria-label="Back to top">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+</button>
+
+<!-- ═══════════════ PAGE WRAPPER ═══════════════ -->
+<div class="page-wrapper">
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<nav class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <svg class="om-logo" viewBox="0 0 200 34" xmlns="http://www.w3.org/2000/svg" aria-label="OpenMontage">
+        <defs>
+          <linearGradient id="om-logo-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="55%" stop-color="#818cf8"/>
+            <stop offset="100%" stop-color="#f97316"/>
+          </linearGradient>
+          <filter id="om-logo-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <!-- icon: video frame + play + agent nodes -->
+        <g transform="translate(1, 5)">
+          <rect x="0" y="0" width="26" height="20" rx="4" fill="none" stroke="url(#om-logo-grad)" stroke-width="2"/>
+          <polygon points="10,5 19,10 10,15" fill="url(#om-logo-grad)"/>
+          <circle cx="26" cy="3" r="3" fill="#38bdf8" filter="url(#om-logo-glow)"/>
+          <circle cx="26" cy="17" r="3" fill="#f97316" filter="url(#om-logo-glow)"/>
+        </g>
+        <!-- wordmark -->
+        <text x="38" y="25" fill="url(#om-logo-grad)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="800" letter-spacing="-0.5">OpenMontage</text>
+      </svg>
+    </div>
+    <div class="subtitle">Deep Research Report · 2026-06-27</div>
+  </div>
+  <ul class="nav-tree">
+    <li class="nav-section"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> Overview</li>
+    <li><a href="#s-overview"><span class="nav-dot"></span>项目概览</a></li>
+    <li><a href="#s-stats"><span class="nav-dot"></span>关键数据</a></li>
+    <li><a href="#s-cases"><span class="nav-dot"></span>案例与成本</a></li>
+
+    <li class="nav-section"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg> Architecture</li>
+    <li><a href="#s-arch-agent"><span class="nav-dot"></span>Agent-First 架构</a></li>
+    <li><a href="#s-arch-layers"><span class="nav-dot"></span>三层知识架构</a></li>
+    <li><a href="#s-arch-pipeline"><span class="nav-dot"></span>管线系统详解</a></li>
+    <li><a href="#s-arch-tools"><span class="nav-dot"></span>工具系统与注册表</a></li>
+    <li><a href="#s-arch-selector"><span class="nav-dot"></span>选择器模式 & 评分</a></li>
+    <li><a href="#s-arch-compose"><span class="nav-dot"></span>三大合成引擎</a></li>
+    <li><a href="#s-arch-quality"><span class="nav-dot"></span>质量治理体系</a></li>
+
+    <li class="nav-section"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> How It Works</li>
+    <li><a href="#s-how-long"><span class="nav-dot"></span>长视频制作原理</a></li>
+    <li><a href="#s-how-flow"><span class="nav-dot"></span>完整管线执行</a></li>
+
+    <li class="nav-section"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Integration</li>
+    <li><a href="#s-int-volcengine"><span class="nav-dot"></span>火山引擎集成分析</a></li>
+    <li><a href="#s-int-newtool"><span class="nav-dot"></span>添加新工具指南</a></li>
+    <li><a href="#s-int-production"><span class="nav-dot"></span>接入生产项目</a></li>
+
+    <li class="nav-section"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Quick Start</li>
+    <li><a href="#s-start-claude"><span class="nav-dot"></span>Claude Code 快速上手</a></li>
+    <li><a href="#s-start-others"><span class="nav-dot"></span>Codex/Cursor 上手</a></li>
+    <li><a href="#s-start-prompts"><span class="nav-dot"></span>实战 Prompt 模板</a></li>
+
+    <li class="nav-section"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Reference</li>
+    <li><a href="#s-ref-files"><span class="nav-dot"></span>关键文件索引</a></li>
+    <li><a href="#s-ref-comparison"><span class="nav-dot"></span>竞品对比</a></li>
+    <li><a href="#s-sources"><span class="nav-dot"></span>参考来源</a></li>
+  </ul>
+</nav>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main">
+
+
+<!-- ── HERO ── -->
+<div class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-orb orb-1"></div>
+  <div class="hero-orb orb-2"></div>
+  <div class="hero-orb orb-3"></div>
+  <div class="hero-content">
+    <div class="badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>
+      DEEP RESEARCH REPORT · AGENT ENGINEER EDITION
+    </div>
+    <h1><span>OpenMontage</span> 深度技术研究报告</h1>
+    <p class="meta">
+      面向 Agent 工程师的技术解剖 &nbsp;·&nbsp; 2026-06-27 &nbsp;·&nbsp; 源码版本 main<br>
+      基于完整源码静态分析：<code>pipeline_defs/</code> <code>tools/</code> <code>skills/</code> <code>.agents/skills/</code> <code>remotion-composer/</code>
+    </p>
+    <div class="hero-chips">
+      <div class="hero-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/></svg>12 Pipelines</div>
+      <div class="hero-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>52 Tools</div>
+      <div class="hero-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>500+ Skills</div>
+      <div class="hero-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Agent-First</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ §1 项目概览 ═══════════ -->
+<section id="s-overview">
+  <div class="section-icon-header">
+    <div class="icon-box blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
+    <h2 style="border:none;padding:0;margin:0;">1. 项目概览</h2>
+  </div>
+
+  <div class="callout">
+    <strong>一句话定义</strong>
+    OpenMontage 是全球首个开源的、<strong>Agent 驱动</strong>的视频制作系统。它把 AI 编程助手（Claude Code / Cursor / Codex / Copilot / Windsurf）变成一个<strong>完整的视频制作工作室</strong>。不同于 Runway/Sora 那种"输入 prompt→输出 5 秒片段"的工具，OpenMontage 模拟真实视频团队的<strong>完整制作管线</strong>。
+  </div>
+
+  <h3>1.1 它解决了什么工程问题？</h3>
+
+  <p>AI 视频生成领域长期存在<strong>三个工程断层</strong>：</p>
+  <p>① <strong>片段 vs 完整视频</strong>：模型只能生成单个 5-15 秒片段，无法制作几分钟到几十分钟的完整视频。缺少的是编排层。</p>
+  <p>② <strong>无质量控制</strong>：现有 AI 视频工具缺少系统化的质量关卡——没有 pre-flight checks、没有 render validation、没有 post-render review。输出质量完全靠"抽卡"。</p>
+  <p>③ <strong>能力编织</strong>：视频制作需要 TTS + 图像生成 + 视频生成 + 音乐 + 字幕 + 合成——6+ 种 AI 能力需要协作。但没有统一的编排层来做 provider 选择、质量检查和决策审计。</p>
+  <p><strong>OpenMontage 的价值</strong>就是填补了从"模型能力"到"可交付视频"之间的工程鸿沟——它不是在造更好的模型，而是在<strong>造更好的编排层</strong>。</p>
+
+  <h3 id="s-stats">1.2 核心数据</h3>
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="icon-row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+      <div class="num" data-count="12">0</div>
+      <div class="label">生产管线 (Pipelines)</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/></svg></div>
+      <div class="num" data-count="52">0</div>
+      <div class="label">工具 (BaseTool 子类)</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent3)" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div>
+      <div class="num" data-count="500">0</div>
+      <div class="label">Agent Skills</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+      <div class="num" data-count="14">0</div>
+      <div class="label">视频生成提供商</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
+      <div class="num" data-count="10">0</div>
+      <div class="label">图像生成提供商</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon-row"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <div class="num" data-count="5">0</div>
+      <div class="label">TTS 提供商</div>
+    </div>
+  </div>
+
+  <h3 id="s-cases">1.3 真实案例成本对比</h3>
+  <div style="overflow-x:auto;">
+  <table>
+    <tr><th>视频名称</th><th>风格</th><th>资产成本</th><th>技术栈</th></tr>
+    <tr><td>Afternoon in Candyland</td><td>吉卜力风格动画</td><td><strong style="color:var(--green)">$0.15</strong></td><td>12×FLUX 图像 + 粒子特效 + Remotion</td></tr>
+    <tr><td>VOID — Neural Interface</td><td>产品广告</td><td><strong style="color:var(--green)">$0.69</strong></td><td>仅 OpenAI (gpt-image-1 + TTS + WhisperX)</td></tr>
+    <tr><td>THE LAST BANANA</td><td>皮克斯风格 60s 短片</td><td><strong style="color:var(--green)">$1.33</strong></td><td>6×Kling v3 动态片段 + Chirp3-HD 旁白</td></tr>
+    <tr><td>SIGNAL FROM TOMORROW</td><td>科幻预告片</td><td>~$5–15</td><td>Veo 动态片段 + 原声音轨 + Remotion</td></tr>
+  </table>
+  </div>
+
+  <div class="callout good">
+    <strong>零成本路径</strong>
+    无付费 API Key 时：Piper TTS（离线旁白）+ Archive.org / NASA / Wikimedia（免费素材）+ Pexels / Unsplash（免费图像）+ Remotion / HyperFrames（React/GSAP 合成）+ FFmpeg（后期）= 完整视频，零资产成本。
+  </div>
+</section>
+
+<!-- ═══════════ §2 Agent-First 架构 ═══════════ -->
+<section id="s-arch-agent">
+  <div class="section-icon-header">
+    <div class="icon-box purple"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v1h4v14H4V7h4V6a4 4 0 0 1 4-4z"/></svg></div>
+    <h2 class="underline">2. 核心架构：Agent-First 设计</h2>
+  </div>
+
+  <h3 id="s-arch-manifesto">2.1 架构宣言</h3>
+  <div class="callout">
+    <strong>OpenMontage 最重要的架构决策</strong>
+    整个系统中<strong>没有一行 Python 代码用于编排管线、做创意决策、执行质量审查</strong>。Python 只提供两样东西：<strong>工具（tools）</strong>和<strong>持久化（persistence）</strong>——即"手"和"记忆"。AI Agent 是唯一的<strong>"大脑"</strong>。
+  </div>
+
+  <h3>2.2 完整执行流程——Agent 就是 Director</h3>
+  <div class="pipeline-flow-container" style="margin:24px 0;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 280" class="pipeline-flow-svg" style="width:100%;max-width:880px;display:block;margin:24px auto;">
+  <defs>
+    <linearGradient id="pipe-arrow" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#58a6ff"/></linearGradient>
+    <filter id="pipe-shadow"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity=".15"/></filter>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#58a6ff"/></marker>
+  </defs>
+
+  <rect width="880" height="280" rx="12" fill="url(#bg-grad)" stroke="#1e293b" stroke-width="1"/>
+
+  <text x="440" y="26" text-anchor="middle" fill="#f0f6fc" font-size="15" font-weight="700">Full Production Pipeline · 完整生产管线</text>
+
+  <!-- Row 1: stages 1-4 -->
+  <!-- Stage 1: research -->
+  <g transform="translate(20, 48)" filter="url(#pipe-shadow)">
+    <rect width="190" height="80" rx="8" fill="#111827" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(88,166,255,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="800">1</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Research 调研</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">15-25+ 网络搜索</text>
+    <text x="20" y="58" fill="#8b949e" font-size="9">YouTube · Reddit · 新闻 · 学术</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ research_brief.json</text>
+  </g>
+  <line x1="212" y1="88" x2="228" y2="88" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 2: proposal -->
+  <g transform="translate(232, 48)" filter="url(#pipe-shadow)">
+    <rect width="190" height="80" rx="8" fill="#111827" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,2"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(245,158,11,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#f59e0b" font-size="11" font-weight="800">2</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Proposal 提案</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">3+ 概念方向 + 成本估算</text>
+    <text x="20" y="58" fill="#f59e0b" font-size="9" font-weight="600">⚠ 人类审批关卡</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ proposal_packet.json</text>
+  </g>
+  <line x1="424" y1="88" x2="440" y2="88" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 3: script -->
+  <g transform="translate(444, 48)" filter="url(#pipe-shadow)">
+    <rect width="190" height="80" rx="8" fill="#111827" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(124,58,237,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#7c3aed" font-size="11" font-weight="800">3</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Script 脚本</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">章节 + 旁白 + 时序</text>
+    <text x="20" y="58" fill="#8b949e" font-size="9">150-160 WPM 叙事节奏</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ script.json</text>
+  </g>
+  <line x1="636" y1="88" x2="652" y2="88" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 4: scene_plan -->
+  <g transform="translate(656, 48)" filter="url(#pipe-shadow)">
+    <rect width="204" height="80" rx="8" fill="#111827" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(63,185,80,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="800">4</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Scene Plan 场景规划</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">30-60+ 场景拆分</text>
+    <text x="20" y="58" fill="#8b949e" font-size="9">cut.type + 镜头 + 转场</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ scene_plan.json</text>
+  </g>
+
+  <!-- Row 1→2 connector arrows -->
+  <g stroke="#58a6ff" stroke-width="1.5" opacity=".5">
+    <line x1="110" y1="130" x2="110" y2="148" marker-end="url(#arrowhead)"/>
+    <line x1="322" y1="130" x2="322" y2="148" marker-end="url(#arrowhead)"/>
+    <line x1="534" y1="130" x2="534" y2="148" marker-end="url(#arrowhead)"/>
+    <line x1="756" y1="130" x2="756" y2="148" marker-end="url(#arrowhead)"/>
+  </g>
+
+  <!-- Row 2: stages 5-8 -->
+  <!-- Stage 5: assets -->
+  <g transform="translate(20, 160)" filter="url(#pipe-shadow)">
+    <rect width="190" height="80" rx="8" fill="#111827" stroke="#f59e0b" stroke-width="1.5"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(245,158,11,.2)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#f59e0b" font-size="11" font-weight="800">5</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Assets 资产生成 💰</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">TTS + 图像 + 视频 + 音乐</text>
+    <text x="20" y="58" fill="#f59e0b" font-size="9">主要成本所在</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ asset_manifest.json</text>
+  </g>
+  <line x1="212" y1="200" x2="228" y2="200" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 6: edit -->
+  <g transform="translate(232, 160)" filter="url(#pipe-shadow)">
+    <rect width="190" height="80" rx="8" fill="#111827" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(88,166,255,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="800">6</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Edit 编辑</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">FFmpeg + moviepy 渲染</text>
+    <text x="20" y="58" fill="#8b949e" font-size="9">转场 · 字幕 · 配乐对齐</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ rough_cut.mp4</text>
+  </g>
+  <line x1="424" y1="200" x2="440" y2="200" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 7: compose -->
+  <g transform="translate(444, 160)" filter="url(#pipe-shadow)">
+    <rect width="190" height="80" rx="8" fill="#111827" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(124,58,237,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#7c3aed" font-size="11" font-weight="800">7</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Compose 合成</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">混音 · 调色 · 片头片尾</text>
+    <text x="20" y="58" fill="#8b949e" font-size="9">响度归一化 · 色彩空间</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ final_master.mp4</text>
+  </g>
+  <line x1="636" y1="200" x2="652" y2="200" stroke="#58a6ff" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+  <!-- Stage 8: publish -->
+  <g transform="translate(656, 160)" filter="url(#pipe-shadow)">
+    <rect width="204" height="80" rx="8" fill="#111827" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10" fill="rgba(63,185,80,.15)"/>
+    <text x="20" y="24" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="800">8</text>
+    <text x="38" y="24" fill="#f0f6fc" font-size="13" font-weight="700">Publish 发布</text>
+    <text x="20" y="44" fill="#8b949e" font-size="10">元数据 · 缩略图 · 平台适配</text>
+    <text x="20" y="58" fill="#8b949e" font-size="9">YouTube · Bilibili · 抖音</text>
+    <text x="20" y="72" fill="#3fb950" font-size="9">→ 发布完成 ✅</text>
+  </g>
+
+  <!-- Footer note -->
+  <text x="440" y="266" text-anchor="middle" fill="#8b949e" font-size="10">
+    Each stage: Prepare → Execute → Self-Review → Checkpoint → (Human Approval if required) → Proceed
+  </text>
+</svg></div>
+
+<p>这条流程的核心特征：(1) 每个阶段都有<strong>明确的输入/输出契约</strong>（JSON Schema 校验）；(2) 每个阶段都有<strong>导演技能</strong>（Markdown 指令）告诉 Agent 如何执行；(3) Agent 每阶段完成后<strong>自我审查</strong>并写入检查点；(4) 创意决策必须<strong>人类审批</strong>才能继续。</p>
+
+  <h3 id="s-arch-layers">2.3 三层知识架构</h3>
+  <p>这是理解 OpenMontage <strong>可扩展性</strong>的关键设计模式：</p>
+
+  <div class="arch-container" style="margin:20px 0;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" class="arch-layers-svg" style="width:100%;max-width:860px;display:block;margin:28px auto;">
+  <defs>
+    <filter id="arch-shadow"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity=".1"/></filter>
+    <linearGradient id="l1-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#58a6ff"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="l2-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient>
+    <linearGradient id="l3-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="connector" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#58a6ff" stop-opacity=".5"/><stop offset="100%" stop-color="#7c3aed" stop-opacity=".3"/></linearGradient>
+  </defs>
+
+  <rect width="860" height="360" rx="12" fill="url(#bg-grad)" stroke="#1e293b" stroke-width="1"/>
+
+  <\!-- Layer 1 -->
+  <g transform="translate(20, 20)" filter="url(#arch-shadow)">
+    <rect width="820" height="90" rx="10" fill="#111827" stroke="rgba(88,166,255,.2)" stroke-width="1.5"/>
+    <\!-- Number circle -->
+    <circle cx="40" cy="45" r="20" fill="url(#l1-grad)"/>
+    <text x="40" y="50" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">L1</text>
+    <\!-- Content -->
+    <text x="75" y="38" fill="#58a6ff" font-size="14" font-weight="700">Layer 1 — "存在什么" &nbsp; What Exists</text>
+    <text x="75" y="57" fill="#8b949e" font-size="11">52 个 BaseTool + 12 个 YAML 管线清单 · 纯声明式 · Agent 通过 Registry 发现</text>
+    <text x="75" y="78" fill="#58a6ff" font-size="10" font-family="monospace">tools/ &nbsp;+&nbsp; pipeline_defs/</text>
+    <\!-- Badge -->
+    <rect x="690" y="24" width="120" height="22" rx="4" fill="rgba(88,166,255,.1)"/>
+    <text x="750" y="39" text-anchor="middle" fill="#58a6ff" font-size="10" font-weight="600">Agent 发现层</text>
+  </g>
+
+  <\!-- Connecting dots -->
+  <circle cx="70" cy="125" r="3" fill="#58a6ff" opacity=".5"/>
+  <circle cx="80" cy="125" r="2" fill="#7c3aed" opacity=".3"/>
+
+  <\!-- Layer 2 -->
+  <g transform="translate(50, 135)" filter="url(#arch-shadow)">
+    <rect width="790" height="90" rx="10" fill="#111827" stroke="rgba(124,58,237,.3)" stroke-width="1.5"/>
+    <circle cx="40" cy="45" r="20" fill="url(#l2-grad)"/>
+    <text x="40" y="50" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">L2</text>
+    <text x="75" y="38" fill="#7c3aed" font-size="14" font-weight="700">Layer 2 — "如何使用" &nbsp; How to Use</text>
+    <text x="75" y="57" fill="#8b949e" font-size="11">124 个 Markdown 技能文件 · 阶段导演指南 · 创意技巧 · 质量检查清单 · 检查点协议</text>
+    <text x="75" y="78" fill="#7c3aed" font-size="10" font-family="monospace">skills/ → pipelines/ creative/ core/ meta/</text>
+    <rect x="660" y="24" width="120" height="22" rx="4" fill="rgba(124,58,237,.1)"/>
+    <text x="720" y="39" text-anchor="middle" fill="#7c3aed" font-size="10" font-weight="600">Agent 执行指南</text>
+  </g>
+
+  <\!-- Connecting dots -->
+  <circle cx="100" cy="240" r="3" fill="#7c3aed" opacity=".5"/>
+  <circle cx="112" cy="240" r="2" fill="#60a5fa" opacity=".3"/>
+
+  <\!-- Layer 3 -->
+  <g transform="translate(20, 250)" filter="url(#arch-shadow)">
+    <rect width="820" height="90" rx="10" fill="#111827" stroke="rgba(96,165,250,.25)" stroke-width="1.5"/>
+    <circle cx="40" cy="45" r="20" fill="url(#l3-grad)"/>
+    <text x="40" y="50" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">L3</text>
+    <text x="75" y="38" fill="#60a5fa" font-size="14" font-weight="700">Layer 3 — "技术原理" &nbsp; How It Works &nbsp; <tspan fill="#f85149" font-size="10">⚠ 调用生成工具前必读</tspan></text>
+    <text x="75" y="57" fill="#8b949e" font-size="11">47+ 个知识包 · 供应商特定提示工程 · 参数调优 · API 约束 · 每工具 agent_skills 字段声明指针</text>
+    <text x="75" y="78" fill="#60a5fa" font-size="10" font-family="monospace">.agents/skills/ → ai-video-gen/ seedance-2-0/ doubao-tts/ flux-best-practices/ ...</text>
+    <rect x="680" y="24" width="130" height="22" rx="4" fill="rgba(96,165,250,.1)"/>
+    <text x="745" y="39" text-anchor="middle" fill="#60a5fa" font-size="10" font-weight="600">提示工程知识库</text>
+  </g>
+</svg></div>
+  <figure class="section-image">
+    <img src="report_assets/arch-layers.webp" alt="OpenMontage 三层知识架构抽象示意图" loading="lazy">
+  </figure>
+
+    <div class="arch-layer">
+      <div class="layer-num l2">L2</div>
+      <div class="layer-content">
+        <h4>Layer 2 — "如何使用"</h4>
+        <p>124 个 Markdown 技能文件：阶段导演指南、创意技巧、质量检查清单、检查点协议。Agent 在每个阶段前读取。</p>
+        <div class="layer-path">skills/ &nbsp;→&nbsp; pipelines/ creative/ core/ meta/</div>
+      </div>
+    </div>
+    <div class="arch-layer">
+      <div class="layer-num l3">L3</div>
+      <div class="layer-content">
+        <h4>Layer 3 — "技术原理" &nbsp; <span class="tag api">调用前必读</span></h4>
+        <p>47+ 个知识包：供应商特定提示工程、参数调优、API 约束。每个生成工具通过 <code>agent_skills</code> 字段声明其 Layer 3 指针。</p>
+        <div class="layer-path">.agents/skills/ &nbsp;→&nbsp; ai-video-gen/ seedance-2-0/ doubao-tts/ ...</div>
+      </div>
+    </div>
+
+  <div class="callout warn">
+    <strong>Layer 3 不是可选的</strong>
+    在调用任何生成工具之前，<strong>必须先读取</strong>其 Layer 3 技能中的提示工程指南。通用 prompt 和技能指导的 prompt 之间的差距，就是"可用"和"电影级"之间的差距。跳过这一步 = 浪费 API 费用产出低质量结果。
+  </div>
+
+  <h3>2.4 Agent 阅读顺序契约</h3>
+  <pre><code><span class="code-lang">contract</span>① registry / tool contract          → 发现可用的工具
+② pipeline manifest (YAML)          → 了解管线阶段、工具、质量关卡
+③ stage director skill (Layer 2)    → 知道在这个上下文中 HOW
+④ vendor skill (Layer 3)            → 知道该供应商的提示工程 ⚠️ 调用前必读</code></pre>
+</section>
+
+<!-- ═══════════ §3 管线系统 ═══════════ -->
+<section id="s-arch-pipeline">
+  <div class="section-icon-header">
+    <div class="icon-box amber"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></div>
+    <h2 class="underline">3. 管线系统详解</h2>
+  </div>
+
+  <h3>3.1 12 条生产管线矩阵</h3>
+  <div style="overflow-x:auto;">
+  <table>
+    <tr><th>管线名</th><th>类别</th><th>阶段数</th><th style="min-width:200px">核心场景</th><th>特色能力</th></tr>
+    <tr><td><code>animated-explainer</code></td><td>生成类</td><td>8</td><td>主题→完整讲解视频</td><td>15-25+ 网络调研 + Remotion 图表/卡片/字幕</td></tr>
+    <tr><td><code>animation</code></td><td>动画类</td><td>7</td><td>动态图形、动画序列</td><td>Remotion/HyperFrames + GSAP 原语</td></tr>
+    <tr><td><code>cinematic</code></td><td>电影类</td><td>7</td><td>预告片、情绪导向编辑</td><td>暗色主题 + 信号纹理 + 文字错落 + 滤镜链</td></tr>
+    <tr><td><code>documentary-montage</code></td><td>电影类</td><td>7</td><td>真实素材纪录片</td><td>CLIP 语义搜索 + Archive.org/NASA/Wikimedia</td></tr>
+    <tr><td><code>screen-demo</code></td><td>录制类</td><td>7</td><td>软件演示、教程</td><td>TerminalScene 合成终端 + 真实捕获</td></tr>
+    <tr><td><code>avatar-spokesperson</code></td><td>虚拟人</td><td>7</td><td>AI 主播讲解</td><td>SadTalker/MuseTalk + Heygen + 叠加图表</td></tr>
+    <tr><td><code>character-animation</code></td><td>动画类</td><td>7</td><td>SVG 角色动画</td><td>骨架绑定 + 姿势库 + GSAP 时间线</td></tr>
+    <tr><td><code>hybrid</code></td><td>混合类</td><td>7</td><td>源素材+AI 辅助视觉</td><td>源素材检测 + AI 增强 + Remotion 合成</td></tr>
+    <tr><td><code>clip-factory</code></td><td>拆条类</td><td>6</td><td>长内容批量拆短视频 <span class="tag beta">beta</span></td><td>静音检测 + 场景检测 + 批量评分</td></tr>
+  </table>
+  </div>
+
+  <h3>3.2 管线清单结构（YAML — 声明式，非可执行代码）</h3>
+  <pre><code><span class="code-lang">yaml</span># pipeline_defs/animated-explainer.yaml（简化示意）
+
+name: "Animated Explainer"
+stages:
+  - name: research
+    skill: skills/.../research-director.md   # Agent 在进入阶段前读这个
+    produces: [research_brief]
+    human_approval_default: false            # 自动前进
+
+  - name: proposal
+    skill: skills/.../proposal-director.md
+    produces: [proposal_packet, decision_log]
+    review_focus: [promise_alignment, tool_coverage, cost_honesty]
+    human_approval_default: true             # ← 必须人类审批才能继续
+
+  - name: script
+    produces: [script]
+    required_artifacts_in: [research_brief, proposal_packet]
+
+  - name: assets
+    produces: [asset_manifest]
+    tools_available: [tts_selector, image_selector, video_selector, music_gen]
+
+  - name: compose
+    produces: [render_report, final_review]
+
+compatible_playbooks:
+  works_with: [clean-professional, flat-motion-graphics, minimalist-diagram]</code></pre>
+
+  <div class="callout">
+    <strong>关键理解：YAML 是给 Agent 读的，不是给代码读的</strong>
+    管线清单不包含任何执行逻辑——不指定"如何调用 API"、"如何拼贴视频"、"如何检查质量"。它只声明<strong>有什么阶段、需要什么工具、检查什么指标</strong>。Agent 读取清单后，自己判断"我现在在 script 阶段，需要先读 script-director.md，然后根据 research_brief 和 proposal_packet 来编写脚本。"这种设计使得管线可以零代码修改——改 YAML 就改了行为。
+  </div>
+
+  <h3>3.3 阶段契约</h3>
+  <p>每个阶段输出<strong>一个规范产物</strong>，成为下一阶段的<strong>不可变契约</strong>：</p>
+  <table>
+    <tr><th>阶段</th><th>产物</th><th>Schema</th><th>核心约束</th></tr>
+    <tr><td>research</td><td><code>research_brief</code></td><td>JSON Schema</td><td>15-25+ 引用源 + 数据点 + 受众问题</td></tr>
+    <tr><td>proposal</td><td><code>proposal_packet</code></td><td>JSON Schema</td><td>3+ 概念 + 成本估算 + <code>render_runtime</code> 锁定</td></tr>
+    <tr><td>script</td><td><code>script</code></td><td>JSON Schema</td><td>结构化段落 + 150-160 WPM 时序</td></tr>
+    <tr><td>scene_plan</td><td><code>scene_plan</code></td><td>JSON Schema</td><td>有序场景 + 每场景 cut.type + 镜头语言</td></tr>
+    <tr><td>assets</td><td><code>asset_manifest</code></td><td>JSON Schema</td><td>出处 + provider + model + seed + 场景关联</td></tr>
+    <tr><td>edit</td><td><code>edit_decisions</code></td><td>JSON Schema</td><td>时间线 + 叠加 + 字幕 + 音频混合计划</td></tr>
+    <tr><td>compose</td><td><code>render_report</code></td><td>JSON Schema</td><td>ffprobe + 帧采样 + 音频分析 + 承诺验证</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════ §4 工具系统 ═══════════ -->
+<section id="s-arch-tools">
+  <div class="section-icon-header">
+    <div class="icon-box green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/></svg></div>
+    <h2 class="underline">4. 工具系统与注册表</h2>
+  </div>
+
+  <h3>4.1 BaseTool — 统一工具契约</h3>
+  <p>所有 52 个工具继承自 <code>tools/base_tool.py</code> 的 <code>BaseTool</code>（ABC）。这是理解"如何在 OpenMontage 中添加新能力"的核心：</p>
+
+  <pre><code><span class="code-lang">python</span>class BaseTool(ABC):
+    # ── 元数据（声明式契约） ──
+    name: str              # PascalCase（无 Tool 后缀）
+    capability: str        # tts / video_generation / image_generation / music_generation ...
+    provider: str          # doubao / seedance / flux / elevenlabs / piper ...
+    tier: ToolTier         # CORE / VOICE / ENHANCE / GENERATE / SOURCE / ANALYZE
+    stability: ToolStability  # experimental / beta / production
+    runtime: ToolRuntime      # LOCAL / LOCAL_GPU / API / HYBRID
+
+    # ── 能力声明（用于 7 维评分匹配） ──
+    capabilities: list[str]     # text_to_video, reference_to_video ...
+    supports: dict[str, bool]   # 功能开关矩阵
+    best_for: list[str]         # 最佳场景（评分引擎关键词匹配）
+    not_good_for: list[str]     # 不应被选中的场景
+    agent_skills: list[str]     # Layer 3 技能指针 ⚠️ 调用前 Agent 必须读
+    fallback_tools: list[str]   # 降级链
+
+    # ── 安装与依赖 ──
+    dependencies: list[str]         # cmd:ffmpeg / env:FAL_KEY / python:torch
+    install_instructions: str       # 人类可读（Agent 呈现给用户）
+
+    # ── 成本与性能 ──
+    quality_score: float            # 0-1，评分引擎直接读取
+    latency_p50_seconds: float
+    resource_profile: ResourceProfile  # CPU / RAM / VRAM / Disk / Network
+
+    # ── 核心方法 ──
+    def get_status(self) -> ToolStatus:         # 检查依赖 → AVAILABLE / UNAVAILABLE
+    def execute(self, inputs: dict) -> ToolResult:  # 实际执行（子类必须实现）
+    def estimate_cost(self, inputs: dict) -> float:  # 预估算
+    def get_info(self) -> dict:                  # 完整契约序列化</code></pre>
+
+  <h3>4.2 ToolRegistry — 自动发现 = 工具即插件</h3>
+  <div class="callout good">
+    <strong>添加新工具不需要修改注册表代码</strong>
+    只需在 <code>tools/</code> 子目录下创建 Python 文件，继承 <code>BaseTool</code>。Registry 使用 <code>pkgutil.walk_packages()</code> 在 <code>discover()</code> 时自动遍历包树、导入所有模块、查找 BaseTool 子类、实例化并注册。这就是 OpenMontage 的"工具即插件"架构。
+  </div>
+
+  <pre><code><span class="code-lang">python</span># tools/tool_registry.py — 自动发现机制（核心逻辑）
+class ToolRegistry:
+    def discover(self, package="tools"):
+        # ① pkgutil.walk_packages(tools/) 遍历所有子包
+        # ② importlib.import_module() 逐个导入
+        # ③ inspect.getmembers(module, 查找 BaseTool 子类)
+        # ④ 实例化 + 注册到内部字典
+
+    # 查询 API
+    registry.get_by_capability("tts")          → [DoubaoTTS, ElevenLabsTTS, ...]
+    registry.get_by_provider("doubao")         → [DoubaoTTS]
+    registry.get_available()                   → 过滤 ToolStatus == AVAILABLE
+    registry.provider_menu_summary()           → 人类友好的能力概览（Preflight 用）
+    registry.support_envelope()                → 完整注册表报告（调试/审计用）</code></pre>
+
+  <h3>4.3 工具目录完整结构</h3>
+  <pre><code><span class="code-lang">filesystem</span>tools/
+├── base_tool.py              # BaseTool ABC + ToolResult + 枚举
+├── tool_registry.py          # 单例注册表
+├── cost_tracker.py           # 预算治理引擎
+│
+├── audio/                    # 8 个 TTS/音乐工具
+│   ├── tts_selector.py       # TTS 选择器（自动发现 doubao/elevenlabs/google/openai/piper）
+│   ├── doubao_tts.py         # 豆包语音 2.0（异步提交+轮询+时间戳对齐）
+│   ├── elevenlabs_tts.py     # ElevenLabs 高端语音
+│   ├── piper_tts.py          # 离线免费 TTS
+│   ├── music_gen.py          # 音乐选择器
+│   └── suno_music.py         # Suno AI 完整歌曲
+│
+├── video/                    # 16 个视频工具（最丰富的包）
+│   ├── video_selector.py     # 视频选择器（自动发现 14+ provider）
+│   ├── video_compose.py      # ★ 运行时感知合成编排器（核心）
+│   ├── video_stitch.py       # 多片段组装（顺序/交叉淡入淡出/空间布局）
+│   ├── hyperframes_compose.py# HyperFrames 编排（scaffold→lint→validate→render）
+│   ├── seedance_video.py     # Seedance 2.0 via fal.ai
+│   ├── kling_video.py        # Kling
+│   ├── veo_video.py          # Google Veo 3
+│   ├── wan_video.py          # WAN 2.1 本地 GPU
+│   ├── hunyuan_video.py      # Hunyuan 本地 GPU
+│   └── corpus_builder.py     # CLIP 语义搜索档案库
+│
+├── graphics/                 # 8 个图像/图形工具
+│   ├── image_selector.py     # 图像选择器
+│   ├── flux_image.py         # FLUX via fal.ai
+│   └── google_imagen.py      # Google Imagen 4
+│
+├── analysis/                 # 分析工具（WhisperX 转录/场景检测/帧采样）
+├── enhancement/              # 增强工具（ESRGAN超分/抠图/CodeFormer面部修复/LUT调色）
+├── avatar/                   # 虚拟人工具（SadTalker/MuseTalk / Wav2Lip）
+├── subtitle/                 # 字幕生成（SRT/VTT）
+└── capture/                  # 屏幕捕获（OS录制/CAP录制）</code></pre>
+</section>
+
+<!-- ═══════════ §4.4-4.5 评分+合成引擎 ═══════════ -->
+<section id="s-arch-selector">
+  <h2 class="underline" style="margin-top:0;" id="s-selector">4.4 选择器模式与 7 维评分系统</h2>
+
+  <p>对于多提供商的常见能力（TTS/图像生成/视频生成），OpenMontage 使用<strong>选择器模式</strong>——在运行时自动发现所有提供商并加权评分选择最佳：</p>
+
+  <table class="weight-table">
+    <colgroup>
+      <col style="width:18%"><col style="width:18%"><col style="width:30%"><col style="width:34%">
+    </colgroup>
+    <tr><th>维度</th><th>权重</th><th>算法</th><th>为什么这个权重</th></tr>
+    <tr><td><strong>Task Fit</strong></td><td><span class="w-bar"><i style="width:100%"></i><b>30%</b></span></td><td>同义词聚类 × best_for 重叠度</td><td>"做对的事情"比"把事情做完美"重要</td></tr>
+    <tr><td><strong>Output Quality</strong></td><td><span class="w-bar"><i style="width:66.6%"></i><b>20%</b></span></td><td>quality_score 或 stability 映射</td><td>质量是第二重要的因素</td></tr>
+    <tr><td><strong>Control</strong></td><td><span class="w-bar"><i style="width:50%"></i><b>15%</b></span></td><td>supports 中高级功能数量</td><td>参考图/camera direction 等高级控制</td></tr>
+    <tr><td><strong>Reliability</strong></td><td><span class="w-bar"><i style="width:50%"></i><b>15%</b></span></td><td>ToolStatus + stability</td><td>再好的工具不可用也没意义</td></tr>
+    <tr><td><strong>Cost Efficiency</strong></td><td><span class="w-bar"><i style="width:33.3%"></i><b>10%</b></span></td><td>免费=1.0，超出预算=0.0</td><td>成本权重较低——先做对，再省钱</td></tr>
+    <tr><td><strong>Latency</strong></td><td><span class="w-bar"><i style="width:16.6%"></i><b>5%</b></span></td><td>latency_p50 或 runtime 映射</td><td>大部分场景延迟不敏感</td></tr>
+    <tr><td><strong>Continuity</strong></td><td><span class="w-bar"><i style="width:16.6%"></i><b>5%</b></span></td><td>之前锁定 provider 加分</td><td>跨场景风格一致性</td></tr>
+  </table>
+
+  <pre><code><span class="code-lang">python</span># 选择器核心逻辑（以 tts_selector 为例）
+class TTSSelector(BaseTool):
+    capability = "tts"
+    provider = "selector"
+
+    def _providers(self) -> list[BaseTool]:
+        # 运行时从 registry 自动发现所有 TTS 提供商
+        return [t for t in registry.get_by_capability("tts") if t.name != self.name]
+
+    def _select_best_tool(self, inputs, candidates, task_context):
+        from lib.scoring import rank_providers
+        # ① normalize_task_context() — 同义词扩展、意图信号提取
+        # ② rank_providers(candidates, task_context) — 7 维加权排名
+        # ③ preferred_provider > 最高分 > 发现顺序
+        return best_tool, score</code></pre>
+</section>
+
+<section id="s-arch-compose">
+  <h2 class="underline">4.5 三大合成引擎</h2>
+
+  <table>
+    <tr><th>引擎</th><th>技术栈</th><th style="min-width:200px">最佳场景</th><th>render_runtime</th></tr>
+    <tr>
+      <td><strong>Remotion</strong></td>
+      <td>React 18 + TypeScript + Spring 物理动画</td>
+      <td>数据讲解、图表动画、TikTok 词级字幕、虚拟人叠加</td>
+      <td><code>"remotion"</code></td>
+    </tr>
+    <tr>
+      <td><strong>HyperFrames</strong></td>
+      <td>HTML5 + CSS Custom Properties + GSAP 3</td>
+      <td>动态排版、产品促销、发布宣传片、SVG 角色动画</td>
+      <td><code>"hyperframes"</code></td>
+    </tr>
+    <tr>
+      <td><strong>FFmpeg</strong></td>
+      <td>纯视频拼接/裁剪/编码</td>
+      <td>简单合成、字幕烧录、色彩调校、应急回退</td>
+      <td><code>"ffmpeg"</code></td>
+    </tr>
+  </table>
+
+  <div class="callout warn">
+    <strong>HARD RULE：运行时选择必须展示两个选项</strong>
+    当 Remotion 和 HyperFrames 都可用时，Agent <strong>必须</strong>在提案阶段向用户展示两个运行时，包括各自的一句话优势、一句话权衡、和 Agent 推荐。静默选择"默认值"是 CRITICAL 审查发现。该规则写入 <code>AGENT_GUIDE.md</code> 第 117–130 行。
+  </div>
+
+  <h4>Remotion 核心：Explainer.tsx 4 层渲染架构</h4>
+  <pre><code><span class="code-lang">tsx</span>// remotion-composer/src/Explainer.tsx (~860 lines)
+Layer 0: 动画背景（浮动渐变光球、网格叠加、暗色主题可选）
+Layer 1: 场景序列 — SceneRenderer 根据 cut.type 分派：
+  text_card→TextCard        stat_card→StatCard         bar_chart→BarChart
+  callout→CalloutBox        comparison→ComparisonCard  pie_chart→PieChart
+  hero_title→HeroTitle      kpi_grid→KPIGrid           progress_bar→ProgressBar
+  anime_scene→AnimeScene    terminal_scene→TerminalScene（合成终端！）
+  isImage→ImageScene（Ken Burns / zoom / pan / 视差）
+  isVideo→VideoScene（OffthreadVideo）
+Layer 2: 叠加层（section_title / stat_reveal / provider_chip）
+Layer 3: 词级字幕（CaptionOverlay + WhisperX 词时间戳）
+Layer 4: 音频引擎（旁白 + 音乐 + fade curves + ducking）</code></pre>
+</section>
+
+<section id="s-arch-quality">
+  <h2 class="underline">4.6 质量治理体系</h2>
+
+  <p>这是 OpenMontage 区别于玩具项目的最关键设计——将视频制作当作<strong>真正的软件工程</strong>：</p>
+
+  <figure class="section-image">
+    <img src="report_assets/gov-pipeline.webp" alt="OpenMontage 质量治理管线信息图：Pre-flight 验证 → Render 合成 → Post-flight 审查 → Audit & Budget 审计四阶段，失败自动中断" loading="lazy" style="border-radius:16px;border:1px solid rgba(129,140,248,.15);box-shadow:0 20px 60px rgba(129,140,248,.1);">
+  </figure>
+
+  <div class="callout">
+    <strong>幻灯片风险评分（Slideshow Risk Score）</strong> — 6 维分析防止输出变成"会动的 PowerPoint"：
+    (1) 重复性分数 (2) 装饰性视觉分数 (3) 弱动态分数 (4) 镜头意图分数 (5) 排版过度依赖分数 (6) 不符实电影级声明分数。超过阈值 → 阻止渲染。
+  </div>
+</section>
+
+<!-- ═══════════ §5 长视频原理 ═══════════ -->
+<section id="s-how-long">
+  <div class="section-icon-header">
+    <div class="icon-box blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+    <h2 class="underline">5. 长视频制作原理</h2>
+  </div>
+
+  <h3>5.1 核心挑战与解决策略</h3>
+  <table>
+    <tr><th>挑战</th><th>OpenMontage 策略</th><th>实现</th></tr>
+    <tr><td><strong>叙事结构断裂</strong></td><td>分章结构：每章 2-4min，≤6 章。0:30 完成 Hook。2:00-3:00 重 Hook</td><td><code>skills/creative/long-form.md</code></td></tr>
+    <tr><td><strong>审美疲劳</strong></td><td>模式转换：每 45-90s 插视觉/节奏变化。章节间换风格/运镜</td><td>scene_plan 导演技能</td></tr>
+    <tr><td><strong>资产生成爆炸</strong></td><td>场景规划：拆分 30-60+ 场景，每场景 10-30s，独立资产。35-50% B-roll</td><td>scene_plan + assets</td></tr>
+    <tr><td><strong>音频一致性</strong></td><td>连续音乐床：-18~-20dB ducking。TTS 分段→统一编码</td><td><code>audio_mixer.py</code></td></tr>
+    <tr><td><strong>多片段组装</strong></td><td>video_stitch：顺序/交叉淡入淡出/空间布局。分辨率帧率自动归一化</td><td><code>video_stitch.py</code></td></tr>
+    <tr><td><strong>渲染爆炸</strong></td><td>Remotion &lt;Sequence&gt; 按需渲染。HyperFrames 单 HTML 文件</td><td><code>Explainer.tsx</code></td></tr>
+  </table>
+
+  <h3 id="s-how-flow">5.2 完整 8 阶段执行流程</h3>
+  <pre><code><span class="code-lang">execution</span>Stage ① research (零成本)
+  ├─ 15-25+ 次网络搜索（YouTube/Reddit/HN/新闻/学术）
+  └─ → research_brief.json (完整引用 + 数据点 + 受众洞察)
+
+Stage ② proposal (零成本)
+  ├─ 生成 3+ 概念方向（不同角度/风格/叙事）
+  ├─ 工具路径规划 + 成本估算
+  ├─ render_runtime 锁定 (remotion/hyperframes/ffmpeg)
+  ├─ 音乐计划 (music_library or API)
+  └─ ⚠️ 人类审批关卡 ← Agent 不能绕过
+
+Stage ③ script
+  ├─ 按章节撰写旁白 (150-160 WPM)
+  └─ → script.json (章节 + 时序)
+
+Stage ④ scene_plan
+  ├─ 每章节 → 具体场景 (10-30s/场景)
+  ├─ cut.type (text_card/anime_scene/...) + 镜头语言 + 转场
+  └─ → scene_plan.json (30-60+ 有序场景)
+
+Stage ⑤ assets (主要成本所在)
+  ├─ TTS 分段 → narration_001..NNN.mp3
+  ├─ 图像/视频生成 → img_scene_01.png / vid_scene_05.mp4
+  ├─ 图表生成 → Remotion 中运行时渲染
+  ├─ 音乐生成/选择 → bgm.mp3
+  └─ → asset_manifest.json (provider + model + seed per asset)
+
+Stage ⑥ edit
+  ├─ 时间线组装 (每个 cut: start/duration)
+  ├─ 叠加层 + 转场 + 字幕决策
+  └─ → edit_decisions.json
+
+Stage ⑦ compose
+  ├─ Pre-compose 验证 → 交付承诺 / 幻灯片风险
+  ├─ video_compose 路由 → remotion/hyperframes/ffmpeg
+  ├─ Post-render 自我审查 → ffprobe/帧采样/音频分析
+  └─ → final.mp4 + render_report.json
+
+Stage ⑧ publish
+  └─ → publish_log.json (章节/缩略图/元数据)</code></pre>
+</section>
+
+<!-- ═══════════ §6 火山引擎集成 ═══════════ -->
+<section id="s-int-volcengine">
+  <div class="section-icon-header">
+    <div class="icon-box amber"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+    <h2 class="underline">6. 火山引擎集成分析</h2>
+  </div>
+
+  <h3>6.1 集成现状矩阵</h3>
+  <table>
+    <tr><th>能力</th><th>工具名</th><th>API 路径</th><th>认证</th><th>状态</th></tr>
+    <tr><td>TTS</td><td><code>doubao_tts</code></td><td>openspeech.bytedance.com 直接</td><td><code>DOUBAO_SPEECH_API_KEY</code></td><td><span class="tag api">已集成</span></td></tr>
+    <tr><td>视频生成</td><td><code>seedance_video</code></td><td>queue.fal.run（fal.ai 代理）</td><td><code>FAL_KEY</code></td><td><span class="tag api">已集成</span></td></tr>
+    <tr><td>视频生成</td><td><code>seedance_replicate</code></td><td>Replicate API（代理）</td><td><code>REPLICATE_API_TOKEN</code></td><td><span class="tag api">已集成</span></td></tr>
+    <tr><td>视频生成（直接）</td><td colspan="3" style="color:var(--accent3)">⚠️ 无直接方舟 API 工具（仅有 fal.ai/Replicate 代理路径）</td><td><span class="tag beta">缺失</span></td></tr>
+    <tr><td>图像生成</td><td colspan="3" style="color:var(--red)">❌ 项目中无 Seedream 工具</td><td><span class="tag miss">缺失</span></td></tr>
+    <tr><td>音乐/BGM</td><td colspan="3" style="color:var(--red)">❌ 项目中无 BigMusic 工具</td><td><span class="tag miss">缺失</span></td></tr>
+  </table>
+
+  <h3 id="s-int-newtool">6.2 如何添加新火山引擎工具</h3>
+  <p>以添加 <strong>Seedream 图像生成</strong>为例——这是面向 Agent 工程师的核心内容：</p>
+
+  <pre><code><span class="code-lang">python</span># 步骤 1: 创建 tools/graphics/seedream_image.py
+
+class SeedreamImage(BaseTool):
+    name = "seedream_image"
+    capability = "image_generation"      # ← 与 image_selector 自动匹配
+    provider = "seedream"
+
+    dependencies = []
+    install_instructions = "Set ARK_API_KEY to your Volcengine Ark API key."
+    agent_skills = ["seedream-image-gen"]  # 指向你的 Layer 3 技能
+
+    capabilities = ["text_to_image","image_to_image","storyboard"]
+    quality_score = 0.91  # 被 lib/scoring.py 的 rank_providers() 直接读取
+    latency_p50_seconds = 12.0
+    best_for = [
+        "Chinese-style high-quality image generation",
+        "storyboard via sequential grouping",
+        "4K resolution for print/detail"
+    ]
+    fallback_tools = ["flux_image","openai_image","google_imagen"]
+
+    def get_status(self) -> ToolStatus:
+        return ToolStatus.AVAILABLE if os.environ.get("ARK_API_KEY") \
+               else ToolStatus.UNAVAILABLE
+
+    def execute(self, inputs: dict) -> ToolResult:
+        # POST https://ark.cn-beijing.volces.com/api/v3/images/generations
+        # Model: doubao-seedream-5-0-260128
+        ...
+
+# ✅ Done. 不需要改 registry、selector、pipeline 的任意一行代码。
+# image_selector 的 _providers() 会自动发现它。
+# rank_providers() 会自动用 7 维评分排名它。</code></pre>
+
+  <div class="callout good">
+    <strong>工具即插件（Tool-as-Plugin）</strong>
+    Registy.discover() 自动发现 → Selector 自动纳入候选 → 7 维评分自动排名 → Pipeline 无需修改。这就是 OpenMontage 插件架构的核心价值：添加新能力 = 添加一个文件。
+  </div>
+</section>
+
+<!-- ═══════════ §7 生产项目集成 ═══════════ -->
+<section id="s-int-production">
+  <div class="section-icon-header">
+    <div class="icon-box purple"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+    <h2 class="underline">7. 接入 AI 视频生成生产项目</h2>
+  </div>
+
+  <h3>7.1 三种集成模式</h3>
+  <table>
+    <tr><th>模式</th><th>工作量</th><th>适用场景</th></tr>
+    <tr><td><strong>A. Agent-as-Service</strong></td><td>中等</td><td>SaaS 平台、CMS、批量视频生成。Agent 进程操作 OpenMontage 管线，通过 checkpoint JSON 回调进度</td></tr>
+    <tr><td><strong>B. Tool-as-Library</strong></td><td>低</td><td>已有 Python 后端。直接 <code>import</code> OpenMontage 工具，在服务中调用</td></tr>
+    <tr><td><strong>C. Pipeline-as-API</strong></td><td>高</td><td>微服务架构。管线包装为 HTTP API（FastAPI），输入 brief → 输出 final.mp4</td></tr>
+  </table>
+
+  <h4>模式 A：Agent-as-Service（推荐）</h4>
+  <pre><code><span class="code-lang">python</span>import subprocess, json
+
+def create_video(brief: str, project_id: str):
+    result = subprocess.run([
+        "claude", "--print",
+        "-p", f"按照 animated-explainer 管线制作视频：{brief}。"
+              f"使用 AGENT_GUIDE.md 中的流程。"
+    ], capture_output=True, text=True, timeout=1800)
+
+    # 读取 checkpoint 获取进度和产物
+    with open(f"projects/{project_id}/checkpoint_compose.json") as f:
+        return json.load(f)</code></pre>
+
+  <h4>模式 B：Tool-as-Library</h4>
+  <pre><code><span class="code-lang">python</span>from tools.tool_registry import registry
+from tools.audio.tts_selector import TTSSelector
+
+registry.discover()
+tts = TTSSelector()
+result = tts.execute({
+    "text": "黑洞是宇宙中最神秘的天体之一",
+    "preferred_provider": "doubao",
+    "output_path": "narration.mp3"
+})
+# → result.data["selected_provider"] = "doubao"
+# → result.data["provider_score"] = {"task_fit": 0.92, ...}
+# → result.artifacts = ["narration.mp3"]</code></pre>
+</section>
+
+<!-- ═══════════ §8 Quick Start ═══════════ -->
+<section id="s-start-claude">
+  <div class="section-icon-header">
+    <div class="icon-box green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+    <h2 class="underline">8. 本地快速上手</h2>
+  </div>
+
+  <h3>8.1 前置依赖 & 安装</h3>
+  <table>
+    <tr><th>依赖</th><th>安装命令</th><th>用途</th></tr>
+    <tr><td>Python 3.10+</td><td><a href="https://python.org" style="color:var(--accent)">python.org</a></td><td>工具执行、注册表、管线加载</td></tr>
+    <tr><td>FFmpeg</td><td><code>brew install ffmpeg</code></td><td>视频编码、字幕烧录、音频混音</td></tr>
+    <tr><td>Node.js 18+</td><td><a href="https://nodejs.org" style="color:var(--accent)">nodejs.org</a></td><td>Remotion/HyperFrames 合成引擎</td></tr>
+    <tr><td>AI 编程助手</td><td>Claude Code / Cursor / Codex</td><td>管线编排（Agent as Director）</td></tr>
+  </table>
+
+  <pre><code><span class="code-lang">bash</span>git clone https://github.com/calesthio/OpenMontage.git
+cd OpenMontage
+make setup
+
+# 验证
+make test-contracts
+make demo
+
+# 查看可用工具
+python -c "from tools.tool_registry import registry; import json
+registry.discover()
+print(json.dumps(registry.provider_menu_summary(), indent=2))"</code></pre>
+
+  <h3>8.2 Claude Code 上手流程（推荐）</h3>
+  <div class="callout good">
+    <strong>为什么 Claude Code 是主力推荐</strong>
+    维护者使用 Claude Code 进行最激进测试。Claude Code 工具调用循环与管线契约高度对齐。Claude Opus 级别在理解 YAML 管线、读取 Layer 3 技能、做创意决策方面表现最优。
+  </div>
+  <pre><code><span class="code-lang">bash</span>cd OpenMontage
+claude
+# Agent 自动读取 CLAUDE.md → AGENT_GUIDE.md → pipeline YAML → registry
+
+# 直接对话，Agent 自动完成：
+"Make a 60-second animated explainer about how neural networks learn"
+# ① 匹配 animated-explainer 管线
+# ② Preflight → 呈现能力菜单、成本估算
+# ③ Proposal → 3+ 概念方向（等待审批）
+# ④ Script → Scene Plan → Assets → Edit → Compose
+# ⑤ 每阶段 self-review + checkpoint
+# ⑥ 最终渲染 + 质量验证 → final.mp4</code></pre>
+
+  <h3 id="s-start-others">8.3 Codex / Cursor / Copilot</h3>
+  <pre><code><span class="code-lang">text</span># Codex:    读取 CODEX.md → AGENT_GUIDE.md
+# Cursor:   读取 CURSOR.md + .cursor/rules/ → AGENT_GUIDE.md
+# Copilot:  读取 COPILOT.md → AGENT_GUIDE.md
+# Windsurf: 读取 .windsurfrules → AGENT_GUIDE.md
+
+# 所有平台文件都指向同一个共享契约 AGENT_GUIDE.md</code></pre>
+
+  <h3 id="s-start-prompts">8.4 实战 Prompt 模板</h3>
+  <pre><code><span class="code-lang">prompts</span># 零 API Key 路径
+"Make a 45-second animated explainer about why the sky is blue"
+
+# 真实素材纪录片路径
+"Make a 90-second documentary montage about city life at 4am.
+ Use real footage only, no narration, elegiac tone."
+
+# 参考视频驱动（OpenMontage 特色功能）
+"Here's a YouTube Short I love. Make me something like this, but about CRISPR."
+
+# 批量生产路径
+"Take this 2-hour podcast and produce 5 short-form clips for social media.
+ Use clip-factory pipeline."
+
+# 付费路径（有 API Key 时）
+"Create a cinematic 30-second sci-fi trailer: humanity receives
+ a warning from 1000 years in the future"</code></pre>
+
+  <div class="callout warn">
+    <strong>Agent Token 成本提示</strong>
+    除了资产生成 API 费用外，Agent 推理本身也有成本：60 秒视频的 Token 成本约 <strong>$1-$7</strong>（Claude Opus），取决于视频复杂度、自我审查轮数。使用 Haiku/Sonnet 降低成本但可能影响对复杂管线指令的理解。
+  </div>
+</section>
+
+<!-- ═══════════ §9 关键文件 ═══════════ -->
+<section id="s-ref-files">
+  <div class="section-icon-header">
+    <div class="icon-box blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+    <h2 class="underline">9. 关键文件索引（Agent 工程师速查）</h2>
+  </div>
+
+  <table>
+    <tr><th>文件</th><th>角色</th><th>优先级</th></tr>
+    <tr><td><code>AGENT_GUIDE.md</code></td><td>Agent 操作契约 — Rule Zero、Preflight、审查协议</td><td>⭐⭐⭐ 入口</td></tr>
+    <tr><td><code>tools/base_tool.py</code></td><td>52 个工具的基类 — 理解它就理解如何添加新能力</td><td>⭐⭐⭐ 核心</td></tr>
+    <tr><td><code>tools/tool_registry.py</code></td><td>自动发现 + 能力查询 — 工具即插件架构的引擎</td><td>⭐⭐⭐ 核心</td></tr>
+    <tr><td><code>lib/scoring.py</code></td><td>7 维评分引擎 — 选择器的决策依据</td><td>⭐⭐ 重要</td></tr>
+    <tr><td><code>lib/checkpoint.py</code></td><td>管线状态持久化 — 可恢复执行</td><td>⭐⭐ 重要</td></tr>
+    <tr><td><code>lib/delivery_promise.py</code></td><td>交付承诺 — 防静默降级（motion-led 不能变幻灯片）</td><td>⭐⭐ 重要</td></tr>
+    <tr><td><code>tools/video/video_compose.py</code></td><td>运行时感知合成编排器 — 核心渲染入口</td><td>⭐⭐⭐ 核心</td></tr>
+    <tr><td><code>remotion-composer/src/Explainer.tsx</code></td><td>主讲解视频组合 ~860 行 4 层架构</td><td>⭐⭐ 重要</td></tr>
+    <tr><td><code>skills/meta/reviewer.md</code></td><td>CHAI 自我审查协议</td><td>⭐ 参考</td></tr>
+    <tr><td><code>skills/creative/long-form.md</code></td><td>长视频指南（Hook/模式转换/分章）</td><td>⭐ 参考</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════ §10 竞品对比 ═══════════ -->
+<section id="s-ref-comparison">
+  <div class="section-icon-header">
+    <div class="icon-box purple"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+    <h2 class="underline">10. 竞品对比</h2>
+  </div>
+
+  <div style="overflow-x:auto;">
+  <table>
+    <tr><th>维度</th><th>OpenMontage</th><th>Runway</th><th>Sora</th><th>HeyGen</th><th>Descript</th></tr>
+    <tr><td>开源</td><td><span class="tag local">AGPLv3</span></td><td>❌</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Agent 驱动</td><td><span class="tag local">核心设计</span></td><td>❌</td><td>❌</td><td>❌</td><td>部分</td></tr>
+    <tr><td>完整管线</td><td><span class="tag local">research→publish</span></td><td>单片段</td><td>单片段</td><td>虚拟人</td><td>编辑</td></tr>
+    <tr><td>多供应商</td><td><span class="tag local">14V+10I+5TTS</span></td><td>自有</td><td>自有</td><td>多</td><td>自有</td></tr>
+    <tr><td>本地运行</td><td><span class="tag local">GPU 本地</span></td><td>❌</td><td>❌</td><td>❌</td><td>本地编辑</td></tr>
+    <tr><td>质量关卡</td><td><span class="tag local">pre+post</span></td><td>❌</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>插件架构</td><td><span class="tag local">工具即插件</span></td><td>❌</td><td>❌</td><td>有限</td><td>有限</td></tr>
+    <tr><td>预算治理</td><td><span class="tag local">估算+预留+对账</span></td><td>按量</td><td>按量</td><td>按量</td><td>订阅</td></tr>
+  </table>
+  </div>
+
+  <div class="callout">
+    <strong>OpenMontage ≠ AI 视频生成器</strong>
+    它是<strong>视频制作操作系统</strong>。Runway/Sora 生成"素材"（单片段），OpenMontage 编排"制作流程"（完整管线）。关系类似于 After Effects 和 Adobe Pipeline——一个是效果工具，一个是工作流平台。
+  </div>
+</section>
+
+<!-- ═══════════ §11 参考来源 ═══════════ -->
+<section id="s-sources">
+  <div class="section-icon-header">
+    <div class="icon-box amber"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+    <h2 class="underline">11. 参考来源</h2>
+  </div>
+
+  <ol style="font-size:13px; color:var(--text-muted); line-height:2.2;">
+    <li><a href="https://github.com/calesthio/OpenMontage" style="color:var(--accent)">github.com/calesthio/OpenMontage</a> — 项目主仓库</li>
+    <li><a href="https://github.com/calesthio/OpenMontage/blob/main/AGENT_GUIDE.md" style="color:var(--accent)">AGENT_GUIDE.md</a> — Agent 操作契约（678 行）</li>
+    <li><a href="https://github.com/calesthio/OpenMontage/blob/main/README.md" style="color:var(--accent)">README.md</a> — 项目文档</li>
+    <li><a href="https://dev.to/andrew-ooo/openmontage-review-open-source-agentic-video-production-296l" style="color:var(--accent)">dev.to: OpenMontage Review</a> — 社区深度评测</li>
+    <li><a href="https://blog.csdn.net/weixin_42557537/article/details/160870450" style="color:var(--accent)">CSDN: 架构与实践</a> — 中文技术分析</li>
+    <li><a href="https://blog.csdn.net/interpromotion/article/details/162345060" style="color:var(--accent)">CSDN: 日增3400+ Star</a> — 社区热度分析</li>
+    <li><a href="https://blog.csdn.net/aidoudoulong/article/details/162296422" style="color:var(--accent)">CSDN: Codex 做视频教程</a> — 实战教程</li>
+    <li><a href="https://aitoolly.com/ai-news/article/2026-06-27-openmontage-the-worlds-first-open-source-agentic-video-production-system-for-ai-coding-assistants" style="color:var(--accent)">AI Toolly: 发布报道</a> — 行业新闻</li>
+    <li>本地源码分析 — <code>/Users/eriklee/code/aigc/OpenMontage</code> 完整静态分析</li>
+  </ol>
+
+  <hr style="border-color:var(--border); margin:48px 0 24px">
+
+  <p style="text-align:center; color:var(--text-muted); font-size:13px;">
+    OpenMontage Deep Research Report · 2026-06-27<br>
+    <span style="color:var(--accent)">面向 Agent 工程师的技术深度报告 · 基于源码分析 + 社区调研</span>
+  </p>
+</section>
+
+</main>
+
+</div>
+<!-- ═══════════════ PAGE WRAPPER END ═══════════════ -->
+
+<!-- ═══════════════ SCRIPTS ═══════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-jsx.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-tsx.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+<script>
+// ═══ Progress Bar ═══
+window.addEventListener('scroll', () => {
+  const scrollTop = document.documentElement.scrollTop;
+  const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+  const progress = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+  document.getElementById('progress-bar').style.width = progress + '%';
+});
+
+// ═══ Back to Top ═══
+const btt = document.getElementById('back-to-top');
+window.addEventListener('scroll', () => {
+  btt.classList.toggle('visible', window.scrollY > 500);
+});
+btt.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+// ═══ ScrollSpy — Active Nav Highlight ═══
+(function() {
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('.nav-tree li a');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(a => a.classList.remove('active'));
+        const match = document.querySelector(`.nav-tree li a[href="#${CSS.escape(entry.target.id)}"]`);
+        if (match) match.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  sections.forEach(s => observer.observe(s));
+})();
+
+// ═══ GSAP: Scroll-triggered animations ═══
+if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+} else {
+  console.warn('GSAP or ScrollTrigger not loaded; some animations will be disabled.');
+}
+
+// Hero stagger
+if (typeof gsap !== 'undefined') {
+  gsap.from('.hero .badge', { opacity:0, y:20, duration:.6, delay:.1 });
+  gsap.from('.hero h1', { opacity:0, y:30, duration:.7, delay:.2 });
+  gsap.from('.hero .meta', { opacity:0, y:20, duration:.6, delay:.35 });
+}
+
+// Stat cards count-up + staggered reveal (pure JS, no GSAP dependency)
+function animateNumber(numEl, target, duration = 1500) {
+  if (numEl.dataset.animated) return;
+  numEl.dataset.animated = 'true';
+  const isPlus = target >= 500;
+  const startTime = performance.now();
+  function step(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - (1 - progress) * (1 - progress); // ease-out-quad
+    const v = Math.round(eased * target);
+    numEl.textContent = isPlus ? v + '+' : v;
+    if (progress < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+  document.querySelectorAll('.stat-card').forEach((card, i) => {
+    gsap.from(card, {
+      scrollTrigger: { trigger: card, start: 'top 85%' },
+      opacity: 0, y: 30, duration: .5, delay: i * .05
+    });
+  });
+}
+
+const countObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    const numEl = entry.target.querySelector('.num');
+    if (!numEl) return;
+    animateNumber(numEl, parseInt(numEl.dataset.count));
+    countObserver.unobserve(entry.target);
+  });
+}, { threshold: 0.2, rootMargin: '0px 0px -5% 0px' });
+document.querySelectorAll('.stat-card').forEach(card => countObserver.observe(card));
+
+// Fallback: if cards are already in viewport but observer missed them, animate after a short delay
+setTimeout(() => {
+  document.querySelectorAll('.stat-card .num').forEach(numEl => {
+    if (!numEl.dataset.animated) {
+      animateNumber(numEl, parseInt(numEl.dataset.count));
+    }
+  });
+}, 1000);
+
+// Section headers fade in
+document.querySelectorAll('.section-icon-header').forEach(el => {
+  gsap.from(el, {
+    scrollTrigger: { trigger: el, start: 'top 85%' },
+    opacity: 0, x: -20, duration: .5
+  });
+});
+
+// Inline SVG diagrams reveal with subtle scale-in
+document.querySelectorAll('.gov-pipeline-svg, .pipeline-flow-svg, .arch-layers-svg').forEach(svg => {
+  gsap.from(svg, {
+    scrollTrigger: { trigger: svg, start: 'top 85%' },
+    opacity: 0, scale: .97, duration: .7, ease: 'power2.out'
+  });
+});
+
+// Callout boxes slide in
+document.querySelectorAll('.callout').forEach(el => {
+  gsap.from(el, {
+    scrollTrigger: { trigger: el, start: 'top 88%' },
+    opacity: 0, x: -30, duration: .5
+  });
+});
+
+// Arch layers stagger
+document.querySelectorAll('.arch-layer').forEach((el, i) => {
+  gsap.from(el, {
+    scrollTrigger: { trigger: el.parentElement, start: 'top 80%' },
+    opacity: 0, x: -20, duration: .4, delay: i * .1
+  });
+});
+
+// Table rows stagger reveal
+document.querySelectorAll('table').forEach(table => {
+  const rows = table.querySelectorAll('tr');
+  rows.forEach((row, i) => {
+    if (i === 0) return; // skip header
+    gsap.from(row, {
+      scrollTrigger: { trigger: table, start: 'top 85%' },
+      opacity: 0, y: 10, duration: .3, delay: i * .03
+    });
+  });
+});
+
+// ═══ Weight bars: animate on scroll ═══
+(function() {
+  if (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined') return;
+  const bars = document.querySelectorAll('.w-bar i');
+  if (!bars.length) return;
+  ScrollTrigger.create({
+    trigger: '.weight-table',
+    start: 'top 80%',
+    once: true,
+    onEnter: () => {
+      bars.forEach((b, i) => {
+        const target = b.style.width;
+        b.style.width = '0%';
+        gsap.to(b, { width: target, duration: .7, delay: i * .06, ease: 'power2.out' });
+      });
+    }
+  });
+})();
+
+// ═══ Theme Toggle ═══
+(function() {
+  const toggle = document.getElementById('theme-toggle');
+  if (!toggle) return;
+  const saved = localStorage.getItem('om-theme');
+  if (saved === 'light') document.body.classList.add('light-mode');
+  toggle.addEventListener('click', () => {
+    document.body.classList.toggle('light-mode');
+    localStorage.setItem('om-theme', document.body.classList.contains('light-mode') ? 'light' : 'dark');
+  });
+})();
+
+// ═══ Mobile Nav ═══
+(function() {
+  const toggle = document.getElementById('mobile-nav-toggle');
+  const sidebar = document.querySelector('.sidebar');
+  const overlay = document.querySelector('.sidebar-overlay');
+  if (!toggle || !sidebar) return;
+  toggle.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+    overlay && overlay.classList.toggle('active');
+  });
+  overlay && overlay.addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('active');
+  });
+  document.querySelectorAll('.nav-tree li a').forEach(a => {
+    a.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      overlay && overlay.classList.remove('active');
+    });
+  });
+})();
+
+// ═══ Code Block Headers + Copy + Syntax Highlighting ═══
+(function() {
+  var LANG_MAP = {
+    python: 'language-python', py: 'language-python',
+    typescript: 'language-typescript', ts: 'language-typescript',
+    tsx: 'language-tsx', jsx: 'language-jsx', js: 'language-javascript', javascript: 'language-javascript',
+    yaml: 'language-yaml', yml: 'language-yaml',
+    bash: 'language-bash', sh: 'language-bash', shell: 'language-bash', filesystem: 'language-bash',
+    json: 'language-json',
+    text: 'language-none', prompts: 'language-none', execution: 'language-none', contract: 'language-none'
+  };
+  var codes = [];
+  document.querySelectorAll('pre').forEach(pre => {
+    var code = pre.querySelector('code');
+    if (!code) return;
+    var langMatch = code.querySelector('.code-lang');
+    var rawLang = langMatch ? langMatch.textContent.trim() : '';
+    if (langMatch) langMatch.remove();
+
+    // Tag with Prism language class
+    var prismClass = LANG_MAP[rawLang] || (rawLang ? 'language-' + rawLang : 'language-none');
+    code.className = (code.className ? code.className + ' ' : '') + prismClass;
+    pre.classList.add(prismClass);
+
+    var header = document.createElement('div');
+    header.className = 'code-header';
+    var langLabel = rawLang.charAt(0).toUpperCase() + rawLang.slice(1);
+    header.innerHTML = '<div class="code-dots"><span></span><span></span><span></span></div><span class="code-lang">' + (rawLang ? langLabel : 'code') + '</span><button class="code-copy">Copy</button>';
+    pre.insertBefore(header, pre.firstChild);
+
+    var btn = header.querySelector('.code-copy');
+    btn.addEventListener('click', function() {
+      var text = code.textContent;
+      var ok = function() { btn.textContent = 'Copied!'; setTimeout(function(){ btn.textContent = 'Copy'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok).catch(function(){ fallbackCopy(text, ok); });
+      } else {
+        fallbackCopy(text, ok);
+      }
+    });
+
+    codes.push(code);
+  });
+  function fallbackCopy(text, cb) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); cb(); } catch (e) { console.error(e); }
+    document.body.removeChild(ta);
+  }
+  // Run Prism syntax highlighting
+  if (window.Prism && typeof Prism.highlightElement === 'function') {
+    codes.forEach(function(code){
+      try { Prism.highlightElement(code); } catch (e) { console.warn('Prism highlight failed:', e); }
+    });
+  }
+})();
+
+// ═══ SVG Path Draw Animations ═══
+(function() {
+  function drawLines(svg) {
+    const lines = svg.querySelectorAll('line, path, polyline, polygon');
+    lines.forEach((line, i) => {
+      const len = line.getTotalLength ? line.getTotalLength() : 100;
+      line.style.strokeDasharray = len;
+      line.style.strokeDashoffset = len;
+      gsap.to(line, {
+        strokeDashoffset: 0,
+        duration: 1.2,
+        delay: i * 0.02,
+        ease: 'power2.out'
+      });
+    });
+  }
+
+  document.querySelectorAll('.pipeline-flow-svg, .arch-layers-svg, .gov-pipeline-svg').forEach(svg => {
+    ScrollTrigger.create({
+      trigger: svg,
+      start: 'top 80%',
+      once: true,
+      onEnter: () => drawLines(svg)
+    });
+  });
+})();
+
+// ═══ Pipeline Particle Flow ═══
+(function() {
+  const pipelineSvg = document.querySelector('.pipeline-flow-svg');
+  if (!pipelineSvg) return;
+
+  function createParticle(pathStr, color) {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('r', '2.5');
+    circle.setAttribute('fill', color);
+    circle.setAttribute('filter', 'drop-shadow(0 0 3px ' + color + ')');
+    pipelineSvg.appendChild(circle);
+    return circle;
+  }
+
+  const paths = [
+    { x1: 212, y1: 88, x2: 228, y2: 88, color: '#38bdf8' },
+    { x1: 424, y1: 88, x2: 440, y2: 88, color: '#38bdf8' },
+    { x1: 636, y1: 88, x2: 652, y2: 88, color: '#38bdf8' },
+    { x1: 110, y1: 130, x2: 110, y2: 148, color: '#818cf8' },
+    { x1: 322, y1: 130, x2: 322, y2: 148, color: '#818cf8' },
+    { x1: 534, y1: 130, x2: 534, y2: 148, color: '#818cf8' },
+    { x1: 756, y1: 130, x2: 756, y2: 148, color: '#818cf8' },
+    { x1: 212, y1: 200, x2: 228, y2: 200, color: '#f97316' },
+    { x1: 424, y1: 200, x2: 440, y2: 200, color: '#f97316' },
+    { x1: 636, y1: 200, x2: 652, y2: 200, color: '#f97316' }
+  ];
+
+  paths.forEach((p, i) => {
+    const circle = createParticle(p.color);
+    gsap.fromTo(circle,
+      { attr: { cx: p.x1, cy: p.y1 }, opacity: 0 },
+      {
+        attr: { cx: p.x2, cy: p.y2 },
+        opacity: 1,
+        duration: 0.8 + Math.random() * 0.4,
+        delay: i * 0.1,
+        repeat: -1,
+        repeatDelay: 1.5,
+        ease: 'power1.inOut',
+        scrollTrigger: { trigger: pipelineSvg, start: 'top 80%' }
+      }
+    );
+  });
+})();
+
+// ═══ Quality Governance Glow Cascade ═══
+(function() {
+  const govSvg = document.querySelector('.gov-pipeline-svg');
+  if (!govSvg) return;
+  const groups = govSvg.querySelectorAll('g[transform*="translate(30,"]');
+  ScrollTrigger.create({
+    trigger: govSvg,
+    start: 'top 75%',
+    once: true,
+    onEnter: () => {
+      gsap.from(groups, {
+        opacity: 0,
+        y: 20,
+        duration: 0.7,
+        stagger: 0.2,
+        ease: 'power2.out'
+      });
+    }
+  });
+})();
+
+// ═══ Sidebar Progress Dots ═══
+(function() {
+  const sections = document.querySelectorAll('section[id]');
+  const links = document.querySelectorAll('.nav-tree li a');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        links.forEach(a => a.classList.remove('active'));
+        const match = document.querySelector(`.nav-tree li a[href="#${CSS.escape(entry.target.id)}"]`);
+        if (match) match.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  sections.forEach(s => observer.observe(s));
+})();
+
+// ═══ Section Image Parallax ═══
+(function() {
+  document.querySelectorAll('.section-image img').forEach(img => {
+    gsap.to(img, {
+      yPercent: -5,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: img,
+        start: 'top bottom',
+        end: 'bottom top',
+        scrub: true
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

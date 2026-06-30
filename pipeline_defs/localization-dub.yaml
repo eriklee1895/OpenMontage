@@ -115,12 +115,14 @@ stages:
       - asset_manifest
     required_tools:
       - tts_selector
+      - tts_to_captions
       - subtitle_gen
     optional_tools:
       - lip_sync
       - audio_enhance
     tools_available:
       - tts_selector
+      - tts_to_captions
       - subtitle_gen
       - lip_sync
       - audio_enhance

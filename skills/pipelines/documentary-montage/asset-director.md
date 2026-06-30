@@ -1,5 +1,9 @@
 # Asset Director - Documentary Montage Pipeline
 
+## Caption & Subtitle Routing (read first)
+
+Documentary-montage is music/visual-led with no narration by default. If narration IS added (via `tts_selector` or user VO), read **`skills/core/captions.md`** to route correctly: TTS narration → `tts_to_captions`, user-supplied VO → `volc_asr`/`transcriber`, no speech → no captions.
+
 ## When To Use
 
 The shot list exists. You now have to actually go out and find the
